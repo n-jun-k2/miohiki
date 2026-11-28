@@ -1,4 +1,4 @@
-from common.service import run_service
+from common.zenoh_frames import run_service
 
 
 if __name__ == "__main__":
