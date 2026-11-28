@@ -128,19 +128,20 @@ def load_frames(root: Path) -> FrameCollection:
     return frames
 
 
-def build_snapshot(frames: FrameCollection, generation: int) -> Dict[str, bytes]:
+def build_snapshot(frames: FrameCollection, generation: int, frame_offset: int = 0) -> Dict[str, bytes]:
     """指定世代の各解像度の公開データを作成する。
 
     Args:
         frames: 解像度ごとのフレーム一覧。
         generation: 公開フレームの世代。
+        frame_offset: 最初に公開するフレームの位置。
 
     Returns:
         解像度をキーとする公開データ。
     """
     snapshot = {}
     for resolution, frame_list in frames.items():
-        frame_id, frame_bytes = frame_list[generation % len(frame_list)]
+        frame_id, frame_bytes = frame_list[(generation + frame_offset) % len(frame_list)]
         snapshot[resolution] = encode_frame(frame_id, generation, frame_bytes)
     return snapshot
 
@@ -148,18 +149,20 @@ def build_snapshot(frames: FrameCollection, generation: int) -> Dict[str, bytes]
 class FrameStore:
     """公開中の不変フレームを更新と応答の間で共有する。"""
 
-    def __init__(self, frames: FrameCollection) -> None:
+    def __init__(self, frames: FrameCollection, frame_offset: int = 0) -> None:
         """公開対象のフレームと初期スナップショットを保持する。
 
         Args:
             frames: 解像度ごとの公開対象フレーム。
+            frame_offset: 最初に公開するフレームの位置。
 
         Returns:
             なし。
         """
         self._frames = frames
+        self._frame_offset = frame_offset
         self._lock = threading.Lock()
-        self._snapshot = build_snapshot(frames, 0)
+        self._snapshot = build_snapshot(frames, 0, frame_offset)
 
     def update(self, generation: int) -> None:
         """指定世代のスナップショットへ切り替える。
@@ -170,7 +173,7 @@ class FrameStore:
         Returns:
             なし。
         """
-        snapshot = build_snapshot(self._frames, generation)
+        snapshot = build_snapshot(self._frames, generation, self._frame_offset)
         with self._lock:
             self._snapshot = snapshot
 
@@ -221,7 +224,8 @@ def run_service(name: str) -> None:
     interval = float(os.environ.get("FRAME_INTERVAL", "2"))
     if interval <= 0:
         raise ValueError("FRAME_INTERVAL must be positive")
-    store = FrameStore(frames)
+    frame_offset = int(os.environ.get("FRAME_OFFSET", "0"))
+    store = FrameStore(frames, frame_offset)
     stop = threading.Event()
 
     config = make_config(os.environ.get("ZENOH_LISTEN", "tcp/0.0.0.0:7447"), os.environ.get("ZENOH_CONNECT", ""))

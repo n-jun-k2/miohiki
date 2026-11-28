@@ -10,5 +10,16 @@
 - [開発ワークフロー構築案（承認済み）](development-workflow-proposal.md)
 - [Git・GitHub 開発ワークフロー構築案（承認済み）](git-workflow-proposal.md)
 - [IO_ENV の要件・仕様整理（提案・未承認）](../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md)
+- [IO_ENV 初期サービスの設計候補（提案・未承認）](../worklog/discussions/20261127-221530-io-env-design/conclusion.md)
+- [RDMA データ共有 Phase 0 の調査・議論（検討中）](../worklog/discussions/20261128-152515-rdma-phase0/conclusion.md)
 - [調査報告・文書化ワークフロー構築案（承認済み）](reporting-workflow-proposal.md)
+
 - [RDMA Pull 検証レビュー（提案）](../worklog/discussions/20261128-194643-rdma-pull-review/conclusion.md)：双方向 READ の検証と未決事項
+
+- [RDMA Python 技術選定レビュー（方針承認）](rdma-python-technology-review.md)：pyverbs の検証と未決事項
+
+- [RDMA Pull 技術 PoC 実装計画（案）](rdma-pull-poc-plan.md)：pyverbs の導入調査と固定データの双方向 READ
+
+- [Zenoh 移行計画（提案）](zenoh-migration-plan.md)：Query / Queryable による画像共有と検証
+
+- [Zenoh プロファイリング技術選定（提案）](zenoh-profiling-selection.md)：レイテンシ・スループット・CPU の測定

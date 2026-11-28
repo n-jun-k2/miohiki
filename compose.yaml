@@ -17,3 +17,4 @@ services:
       SERVICE_NAME: service-b
       ZENOH_LISTEN: tcp/0.0.0.0:7447
       ZENOH_CONNECT: tcp/service-a:7447
+      FRAME_OFFSET: "1"

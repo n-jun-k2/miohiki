@@ -54,19 +54,21 @@ def test_invalid_frame(case: str, payload: bytes, error: Type[Exception]) -> Non
 
 
 cases = [
-    ("正常系：最初のフレームを選ぶ", 0, "frame1", b"one"),
-    ("正常系：次のフレームを選ぶ", 1, "frame2", b"two"),
-    ("境界値：末尾の次は先頭へ戻る", 2, "frame1", b"one"),
+    ("正常系：最初のフレームを選ぶ", 0, 0, "frame1", b"one"),
+    ("正常系：次のフレームを選ぶ", 1, 0, "frame2", b"two"),
+    ("境界値：末尾の次は先頭へ戻る", 2, 0, "frame1", b"one"),
+    ("正常系：開始位置を変更する", 0, 1, "frame2", b"two"),
 ]
 
 
-@pytest.mark.parametrize("case,generation,expected_id,expected_data", cases, ids=[case[0] for case in cases])
-def test_snapshot_selection(case: str, generation: int, expected_id: str, expected_data: bytes) -> None:
+@pytest.mark.parametrize("case,generation,frame_offset,expected_id,expected_data", cases, ids=[case[0] for case in cases])
+def test_snapshot_selection(case: str, generation: int, frame_offset: int, expected_id: str, expected_data: bytes) -> None:
     """世代に応じて公開フレームが選択されることを確認する。
 
     Args:
         case: テストケース名。
         generation: 検証する世代。
+        frame_offset: 最初に公開するフレームの位置。
         expected_id: 期待するフレーム識別子。
         expected_data: 期待する画像のバイト列。
 
@@ -74,5 +76,5 @@ def test_snapshot_selection(case: str, generation: int, expected_id: str, expect
         なし。
     """
     frames = {"HD": [("frame1", b"one"), ("frame2", b"two")]}
-    header, result = decode_frame(build_snapshot(frames, generation)["HD"])
+    header, result = decode_frame(build_snapshot(frames, generation, frame_offset)["HD"])
     assert (header["id"], header["generation"], result) == (expected_id, generation, expected_data), case
