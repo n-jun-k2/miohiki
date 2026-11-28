@@ -1,0 +1,75 @@
+[日時不明] USER -> MAIN
+ちょっと、gRPCの部分をRDMAに変更したいです。# RDMAベースのコンテナ間データ共有ライブラリ開発指示書
+
+（ユーザー提示の全文はこのログに未転記。セッションのユーザーメッセージを参照。末尾は「通信状態に応じた動」で途切れている。）
+
+[日時不明] MAIN -> ALL
+Round 1: RDMA ベース独立コンテナ間 Pull 共有ライブラリの Phase 0 を独立検討。要件: read-only One-Sided READ、single writer/multi reader、上書き ring、共有 volume/IPC 不使用、独立再起動、初期不変データ PoC、後に更新・整合性、将来 backend 差替え。既存 agent_log/requirements.md の gRPC 構想も参照。専門領域の実現性、根拠・出典、代替、リスク、未決を簡潔に回答。ファイル編集禁止。実装しない。
+
+[日時不明] software_architect -> MAIN
+Round 1（環境・IF）: 【事実】現行 agent_log/requirements.md は環境間 gRPC を構想し、具体的フレーム転送方式は未決。RDMA READ は送受信双方の MR 登録、remote_addr/rkey と接続・完了確認が必要であり、共有 volume/IPC 不要のネットワーク通信として構成可能だが、対象コンテナの RDMA デバイス・ドライバ・ネットワーク条件は未検証。出典: https://man7.org/linux/man-pages/man3/rdma_post_read.3.html 、https://man7.org/linux/man-pages/man3/ibv_post_send.3.html 。【提案】制御面（接続、版交渉、公開 region の epoch/address/length/rkey、再接続）はネットワーク経由、データ面は reader が READ→CQ 成功後に自身のメモリへコピー取得。制御手段は gRPC または軽量 TCP/RDMA CM から選定し、既存 gRPC の業務制御と疎結合にする。writer 再起動時は旧 descriptor と未完了操作を破棄し新 epoch で再接続。reader 再起動は自力で再取得、他 reader の進行に依存しない。timeout、接続失敗、CQ error を明示的に返し自動リトライは上限/キャンセル可能にする。【Phase 0】writer 生存中は固定・不変の複数 slot とし、2 reader・接続順変更・双方独立再起動・誤 key/範囲・相手停止を実環境で検証。成功は READ 完了と期待 bytes の一致で判断し、上書き ring の整合性や性能を保証しない。【拡張境界】共通 API は公開/接続/read/close、結果はコピー済み bytes と epoch/識別子・明示エラーを基本とし、アドレスや rkey は backend 内に閉じ込める。更新導入時は上書き中の破損検出・世代・メモリ順序を別途規定・実証する必要があり、単純な前後世代比較だけで安全と断定しない。【代替・リスク】TCP/gRPC コピー backend は導入容易で比較基準になるが性能未測定。RDMA は接続ごとの資源、pin メモリ、NIC/コンテナ設定、key の秘匿と信頼境界に依存し、read-only MR 権限は認証そのものではない。MR 権限と rkey について https://docs.nvidia.com/rdma-aware-networks-programming-user-manual-1-7.pdf 。未決: 同一/別ホスト、NIC/RoCE/IB、言語・OS、サイズと reader 数、認証、再接続時間、backend の互換性・公平な性能指標。
+
+[日時不明] algorithm_engineer -> MAIN
+Round 1（提案）: Phase 0 は writer 起動時に不変 byte 列を登録し、制御経路で世代 UUID・長さ・remote address・rkey を配布、reader がローカル登録済み buffer に READ し CQ 成功後に内容を検証する。複数 reader、片側再起動、古い接続情報の拒否と再発見を試す。MR のアクセス権は remote read のみ、鍵は認証情報同様に限定配布する。READ は接続確立が必要で、登録領域と rkey が必要という根拠: https://networking-docs.nvidia.com/doca/archive/3-6-0/rdma-aware-networks-programming-guide 。既存要件は MOT の通信進行管理分離、Docker 内 gRPC 構想（agent_log/requirements.md:28）；gRPC は制御面候補でありデータ転送方式は未決。
+更新 ring は Phase 0 で保証しない。将来案として各 slot に世代・単調増加 sequence・長さを持たせ、reader は metadata→payload→metadata の別 READ と完了待ちで検査し、不一致・上書きなら破棄して retry／欠落通知。ただし CPU 書込みと NIC DMA の可視性・順序・atomicity はプラットフォーム依存で、この二重検査だけで正しさを断定できない。仕様と実機検証が必要。reader が遅い場合の欠落は明示し、既存 MOT の frame ID と generation を紐付け、異なる frame の Detection/SOT 結果を混ぜない。再起動時は全 in-flight を失敗扱いにし再接続、新 UUID で古い rkey/アドレスを破棄する。
+代替は gRPC でデータコピーする backend（比較基準、依存が軽い可能性）。共通 API は取得成功・上書き欠落・接続喪失・再試行可能・世代変更を区別し、buffer 所有期間とコピーの有無を明示。性能は読者数×フレーム帯域、登録メモリ、QP/CQ と同時 READ 数が制約であり計測前に性能優位は未確定。未決: reader ごとの追従／最新のみ、許容欠落と順序、最大サイズ、発見認証、NIC/container 利用条件、OS・NIC の DMA 整合性。
+
+[日時不明] evaluation_specialist -> MAIN
+評価提案（Round 1）：Phase 0 は不変ペイロードについて、独立コンテナの writer 1・reader 2 以上で、共有 volume/IPC を使わず接続情報を制御経路で交換し、両 reader の取得バイト列を既知値と照合する。writer／reader 各々を単独で再起動し、旧情報を破棄して再接続・再取得できること、停止中の失敗が有限時間で観測されることを確認する。旧世代の接続情報再使用・同時 reader・切断中 READ を負例に含める。上書き中の整合性や ring の成立は不変データ PoC では未検証と明記する。
+性能は別途、同一環境・同じデータサイズ・reader 数・warm-up・測定時間で既存 gRPC 構想を比較候補とし、取得完了までの p50/p95/p99、実効帯域、CPU、エラー率を測る。多読者時の合計帯域と個別公平性、再接続時間も測定。最終的な優劣は実測前に断定しない。NIC、RoCE/IB、ホスト・コンテナ配置、ドライバ、MTU、CPU/NUMA、メモリ登録、転送サイズと測定方法を記録し再現可能にする。独立コンテナが同一ホストのみか別ホストも含むかを明示。
+将来の更新版は内容に世代番号と決定論的パターン／チェックサムを入れ、上書き競合、低速 reader、周回、再起動、破棄のストレスで混在・古い世代の誤採用を検出する。ただしそれ自体は整合性の証明でなく、NIC・CPU の順序と可視性に根拠のあるプロトコル仕様が別途必要。
+根拠：MR に remote read 権限を設定できる https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/man/ibv_reg_mr.3 、READ 用の性能ベースラインとして https://github.com/linux-rdma/perftest 、one-sided RDMA の同期にはハードウェア挙動への配慮が必要 https://www.informatik.tu-darmstadt.de/media/systems/pdf_publications/SIGMOD_RDMA_Synchronization.pdf 。未決：実機と権限、対象サイズ・reader 数・許容性能／回復時間、検証回数・合格閾値、障害時の stale 判定、ソフトウェア RDMA を機能検証に使うか。
+
+[日時不明] MAIN -> ALL
+Round 2: 他案は最初に不変 bytes の RDMA READ、制御接続で descriptor・epoch 交換、受信側ローカルバッファへ読取り、後に ring/整合性、比較性能は別測定。複数 reader と再起動は後続段階。WSL では現在 /dev/infiniband 不在・rdma_rxe modinfo 不明、Docker エンジン稼働。gRPC は現行構想。Phase 0 に実装を入れない前提、read-only での安全な上書き、ディスカバリ・セキュリティ・ネットワーク分離・実現性の反例と修正をレビュー。編集禁止。
+
+[日時不明] software_architect -> MAIN
+Round 2 レビュー: 【同意・修正】Phase 0 を実装なしの調査・実験計画とし、単一 reader・不変 bytes を最初の実機検証対象にする範囲は妥当。現時点の /dev/infiniband 不在はこの環境で RDMA 実行可能と判断できない根拠であり、Docker 稼働自体は NIC/verbs 利用可能性を示さない。RXE の modinfo 不明も非対応の確証ではない。実装・実機成功・ring 実現を Phase 0 完了条件として混同しない。【反例】writer が更新中に reader が大きな領域を READ すると、旧・新データが混在し得る。固定時間待機や reader 応答なしでは停止・遅延 reader が残り、上書き時に安全に利用終了したとは判定できない。read-only でも拒否可能な一貫性検証方式の提案は可能だが、CPU/NIC の可視性・順序、ABA/世代周回、READ 間順序、メタデータ自体の atomicity を対象環境で根拠付け検証するまでは成立未証明。確実な固定 snapshot と期限付き再公開、または制御面で reader 追跡・ack して再利用を制限する案は代替だが、それぞれ欠落や停止 reader の扱いが必要。上書き優先・reader 非協調・完全な読取成功保証は同時に約束しない。【発見・再起動】既知エンドポイントへの接続を最小前提とし、publisher の一意 ID・起動ごとに異なる epoch・版・能力・範囲・rkey を認証済み制御経路で再取得。producer 再起動後の旧 descriptor と接続を使用不可扱いとし、検出には失敗/timeout があり即時検知とは限らない。reader 再起動時に自身の登録領域・接続状態を再生成。探索機構の新設は必要になってから。【安全境界】rkey は RDMA アクセス制御要素であって本人認証・暗号化ではない。制御経路の認証と descriptor 保護、データ経路の信頼境界・盗聴対策、露出する MR 範囲とアクセス権の最小化を別々に扱う。コンテナ間や制御ネットワークの分離のみで RDMA データ経路の隔離を保証しない。実際の device 割当・NIC/network namespace・fabric のアクセス制御を配置に応じて確認。【残る決定】gRPC 利用は既存の構想に整合するが新規ライブラリに強制するか未決。制御プレーンの抽象化と内部依存に留める選択肢を比較する。複数 reader・独立再起動を Phase 0 から外すなら、最終要件の未検証事項として明示し、次段の受入条件に残す。
+
+[日時不明] algorithm_engineer -> MAIN
+Round 2 レビュー: 不変 bytes・単一 reader を最初の技術検証とする段階分けに賛成。Phase 0 が実装を含まないなら実現性は資料・環境調査に限定し、READ の成功・独立コンテナ間疎通・性能を実証済みと記載しない。WSL の /dev/infiniband 不在は現状の障害で、Docker 稼働だけでは RDMA デバイス、ドライバ、memlock、コンテナ公開、ネットワーク到達性を証明しない。実 NIC または実際に利用可能と確認した RXE を持つ環境で次段階を実施する。RXE はソフトウェア verbs 動作確認の候補であり物理 NIC の性能・順序特性の代証にはならない。
+反例: reader が payload を READ 中に writer が同じ slot を上書きすると、成功 CQE でも旧新混在が起こり得る。read-only は remote write を禁止する権限であり、writer の上書きとの排他を与えない。順序・可視性を証明できない単純な sequence 二重読みに安全性を依存しない。候補は制御面で reader に lease/pin を発行し全読取り完了まで slot を再利用しない方式。ただし停止 reader により進捗停止し、タイムアウトで勝手に再利用すると遅延中の READ と競合するため、接続切断・in-flight 終了／失効の保証が必要。上書き優先なら欠落・読み取り失敗を許容することに加え、具体的 NIC/CPU の DMA 順序を根拠に検証した破損検出方式が必要で、現時点では未決。
+反例: descriptor の epoch 交換だけでは偽 writer や古いアドレス・rkey を送る相手を排除できない。まず既存 gRPC 制御面を発見・認証済みの接続先に限定し、信頼境界に応じ mTLS 等で相互認証・権限付与する案。epoch は再起動識別であって認証ではなく、rkey はアクセス機構の一部であり単独の認証境界として扱わない。ネットワーク分離は制御・RDMA 双方の到達範囲、デバイス・PD・MR のアクセス制御を検討し、Docker のネットワーク分離だけで RDMA 経路が隔離されると仮定しない。旧接続の切断を検知したら descriptor を無効化し、新セッションで epoch と鍵を再取得する。上記の認証方式や接続先発見は環境次第の提案であり未決。
+
+[日時不明] evaluation_specialist -> MAIN
+Round 2 レビュー：不変 bytes・単一 reader で技術スパイクを開始し、複数 reader／再起動を後続の明示的な合格項目に置く段階分けに同意。ただし Phase 0 が実装なしなら、設計・環境診断に限定され、RDMA READ の実現性・性能・再接続は未実証と明記する。現在 /dev/infiniband 不在は、その環境でデバイスが未確認という事実であり、WSL や他環境で RDMA が原理的に不可能とは断定できない。実機・別 Linux ホストや software RDMA の可否とデバイス公開、memlock、ネットワーク構成を検証対象にする。
+反例：reader が slot を READ 中に writer が上書きすると、新旧データ混在が起こり得る。READ 完了や checksum 一致のみを一般的な一貫性証明とせず、CPU/RNIC 間の可視性・順序を裏づけたプロトコルと仮定を規定し、競合は検出して破棄・再試行、枯渇時は有限時間で失敗可能とする。read-only では reader が writer に保護や完了を通知できないため、固定容量上書きと遅い reader に無損失保証は両立しない。generation の周回や writer 再起動時の ABA も考慮する。
+制御接続・descriptor・epoch は discovery と認証の代替ではない。固定 endpoint 等の発見方法、認証・暗号化、権限と失効を別途定義。rkey は secret として露出を最小化し、想定外のアクセス権限を登録しない。制御経路を暗号化しても RDMA データ経路の暗号化や network isolation が保証されるわけではない。公開範囲・信頼境界・ネットワークと NIC 機能の確認が必要。実アクセス範囲は QP/MR/ネットワーク権限に依存し、read-only API だけでは強制できない。
+writer の epoch 変更だけでは旧 READ の中断や rkey 失効が自動で保証されるわけではない。障害時は旧接続を閉じて失敗または timeout を返し、再発見・再登録・再接続後に新 descriptor を使用する契約を明示。接続制御が落ちたままデータが読める場合の期限・可否も未決。基準となる公的参照： https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/man/ibv_reg_mr.3 、RDMA 同期の注意 https://www.informatik.tu-darmstadt.de/media/systems/pdf_publications/SIGMOD_RDMA_Synchronization.pdf 。
+
+[日時不明] MAIN -> ALL
+Round 3: Phase 0 は実装なし、Phase 1 は不変 bytes 1 writer/1 reader、Phase 2 独立コンテナ、Phase 5 複数 reader と再起動を厳守。CQ 成功・前後バージョンだけでは整合性保証不可、read-only と上書き/非停止の制約、認証と rkey の違い、WSL と RXE の未検証を踏まえ、自案の修正・残論点を簡潔に回答。編集禁止。
+
+[日時不明] software_architect -> MAIN
+Round 3 修正: 以前の Phase 0 に複数 reader・独立再起動の実機検証を含めた提案を撤回。Phase 0 は実装なしで前提、設計候補、実験環境と受入条件の整理に限定し、Phase 1 は不変 bytes の 1 writer/1 reader、Phase 2 は独立コンテナ、Phase 5 に複数 reader と独立再起動を置く。WSL の現状では RDMA 実行可否も RXE 利用可否も未確認。CQ 成功は要求完了の根拠に留まり、前後バージョン一致も単独では更新中の整合性保証にならない。read-only・上書き・writer 非停止を維持する場合、遅い reader の読取失敗・欠落を許容するか、別の保持・協調策を設けるかが未決。rkey は認証や通信暗号化の代替ではなく、制御と RDMA データ経路それぞれの信頼境界が必要。残論点は Phase 3/4 の内容と整合性成立条件、設備選定と device 可視性、descriptor の発見・保護、再起動検出と旧 epoch 無効化、backend 共通 API の保証範囲、各段階の失敗・スキップ基準。性能や動作は実証前に断定しない。
+
+[日時不明] evaluation_specialist -> MAIN
+Round 3 修正：Phase 0 は設計・環境診断だけとし、私の当初案の複数 reader・独立再起動の検証は Phase 5 に移す。Phase 1 は不変 bytes の 1 writer／1 reader、Phase 2 で独立コンテナを確認する。いずれも後段の ring、競合時の整合性・復旧を証明しない。WSL のデバイス不在と RXE の可否は未検証として記す。
+更新時には CQ 成功や前後 version 一致は必要な観測になり得るが、それだけでは整合性の十分条件としない。想定する RNIC／CPU の順序・可視性と、破棄・再試行の境界を根拠付きで規定してから検証する。read-only・有限容量上書き・writer 非停止の条件では、遅い reader に全データ取得を保証しない。欠落、競合、タイムアウトの API 契約と受入基準が残論点。
+認証は接続相手の確認、rkey はメモリ領域アクセスに必要な鍵であり区別する。アクセス制御、鍵の提供・更新、接続断と再起動時の失効、データ経路の暗号化／ネットワーク分離は実装環境に応じて別途確認する。性能比較や読者数・再接続時間の数値目標は、測定条件と要件合意後に定める。
+
+[日時不明] algorithm_engineer -> MAIN
+Round 3 修正: 前案で Phase 0 に reader 複数・再起動試験を含めた部分を撤回する。Phase 0 は実装なしの要件・前提・検証計画、Phase 1 は不変 bytes の 1 writer／1 reader、Phase 2 で独立コンテナ、Phase 5 で複数 reader と独立再起動を検証する。CQ 成功と version 前後一致を整合性の証明として扱う前案の表現も撤回する。更新中上書きの安全性は DMA 可視性・順序と終了保証の根拠が必要で、read-only・無条件上書き・writer 非停止・読み取り成功保証を同時に前提としない。lease 方式は失効後の in-flight READ の扱いを証明できるまで候補に留める。
+残論点: 更新時に欠落／retry／明示失敗をどこまで許容するか、slot 再利用条件と停止 reader 対応、制御面の発見・相互認証・失効、RDMA 経路の実際の隔離、機器と driver／container 条件、WSL 以外での実行環境。epoch は再起動識別、rkey は領域アクセス制御に使い、いずれも相互認証と同一視しない。RXE は導入可能性自体が未検証であり実 NIC の代証にしない。
+
+[日時不明] MAIN -> critical_reviewer
+Phase 0 の統合案をレビュー。ユーザーは汎用 RDMA Pull ライブラリ、1 writer/multiple reader、更新中 ring、remote READ only、独立コンテナを希望。現状 WSL2 x86_64、Docker engine 29.6.1、rdma link は空、/dev/infiniband 不在、modinfo rdma_rxe 未検出。初期は文献と環境調査のみ、次段不変 bytes の1対1 READ、後に独立コンテナ・動的更新・複数 reader。制御接続、認証、epoch/rkey、RDMA 順序・可視性は未決。重大な矛盾、誤保証、仕様解釈やフェーズ漏れを検討。編集禁止。
+
+[日時不明] critical_reviewer -> MAIN
+レビュー結果：段階分け自体に矛盾はありませんが、以下を未決・受入条件に明示してください。
+【重大】更新中 ring の整合性：1 回の RDMA READ は同時更新中の領域の原子的スナップショットを保証しません。世代番号の前後照合だけを採用するとしても CPU 書込みと NIC 可視性、読みの順序・tear、wraparound、バッファ再利用を対象ハードウェア／プロバイダで根拠付ける必要があり、今は方式や保証を確定できません。後段で整合性の対象（レコード単位等）、検出不能な混在を許すか、リトライ上限と結果を決めてください。
+【重大】READ only は writer が reader の進捗を自動検知できないため、遅い reader と有限 ring の上書きに対して無損失を同時に暗黙保証できません。RDMA READ は相手に通知しないと NVIDIA の説明にあります（https://docs.nvidia.com/rdma-aware-networks-programming-user-manual-1-7.pdf）。制御面で ACK を許すのか、欠落検知・最新値優先か、writer の停止や容量無制限を許すかを明確化してください。
+【重大】remote READ only の範囲をデータプレーンのみとするか、制御面も一切 writer 宛通信禁止なのか要確認。接続設定、アドレス・rkey 配布、認証、再接続には制御手段が必要です。rkey はアクセス用キーであり、認証や暗号化そのものとは規定できません（https://github.com/linux-rdma/rdma-core/blob/master/libibverbs/man/ibv_reg_mr.3）。epoch は再起動識別、rkey は MR アクセスに関わる別物として、MR 寿命・in-flight READ・失効時の扱いを定義してください。
+【中】現在の環境調査結果は、この WSL2 カーネル上で RDMA デバイスが見えていないという事実に限ります。Docker 29.6.1 やコンテナ自体が RDMA 非対応、あるいは WSL2 で一切不可能とは断定できません。初回実行の前提として RDMA 対応 Linux 環境（実機または RXE 対応カーネル）を用意し、デバイス列挙、MR 登録、接続、READ 完了と bytes 一致を段階的に確認。RXE の成功を実 NIC の順序・性能・ネットワーク namespace 動作の証明としないこと。
+【中】独立コンテナは別プロセス・別 network namespace・別ホストのどこまでを意味するか未決。実 NIC／RXE 露出、デバイス権限、memlock、通信経路、プロセス再起動を具体化し、少なくとも希望する独立性を満たす環境で試験する必要があります。
+【中】汎用性のため対象 bytes サイズ、レコード境界、writer 再起動、reader 数／加入離脱、破損・切断時の戻り値、最大遅延／欠落を API 契約として後段に残す。1対1不変 bytes の PoC は RDMA 基本経路の検証に限定し、本来の ring 一貫性を検証済みとはしない。
+
+[日時不明] critical_reviewer -> MAIN
+レビュー結果を親エージェントに報告しました。主な論点は、更新中 ring の整合性、READ のみで有限 ring の無損失を保証する条件、制御面の通信範囲、RDMA 環境と独立コンテナの検証条件です。
+
+[日時不明] MAIN -> USER
+RDMA ベースの共有ライブラリについて、Phase 0 の初回調査を行いました。現在の WSL2 は RDMA デバイス未検出で、実行カーネルでは CONFIG_RDMA_RXE が無効です。Docker エンジンは確認できましたが、RDMA READ・コンテナ間通信・性能は未検証です。
+
+最初は固定データを1対1で読み取る PoC を提案します。更新中の ring は、RDMA READ が完了しても内容が一貫しているとは限らないため、メモリ順序と寿命の根拠を確認してから設計します。制御面の通信・認証と、RDMA データ転送は分けて検討します。IO_ENV の現状の表示方針は維持し、具体的な通信の置き換え範囲は未決です。
+
+調査報告と議論・未決事項を記録しました。指示書の末尾が途切れているため、続きと、PoC を WSL か別の Linux 環境で実施するかを確認したいです。Phase 0 の残調査と環境判断が終わるまでは本実装には進めません。

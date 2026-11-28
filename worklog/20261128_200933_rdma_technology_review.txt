@@ -1,0 +1,103 @@
+[2026-11-28 20:09:33] USER -> MAIN
+技術選定はレビューしてく台
+
+[2026-11-28 20:09:33] MAIN -> tech_arch
+RDMA 双方向 Pull の技術選定案を独立レビュー。前提は docs/rdma-pull-validation-policy.md、Python 3.12/3.9、rdma-core、libibverbs、librdmacm、C共通ライブラリ+ctypes、RXE。代替案と実現性、未決事項を短く回答。ファイル編集しない。
+
+[2026-11-28 20:09:33] MAIN -> tech_impl
+RDMA 双方向 Pull 技術選定案を実装視点で独立レビュー。docs/rdma-pull-validation-policy.md、Python 3.12/3.9、rdma-core、libibverbs、librdmacm、C共通ライブラリ+ctypes、RXE が前提。C ABI・Python・Rust/pyverbs 比較、リスクと未検証を短く回答。ファイル編集しない。
+
+[2026-11-28 20:09:33] MAIN -> tech_eval
+RDMA 双方向 Pull 技術選定案を評価視点で独立レビュー。docs/rdma-pull-validation-policy.md、Python 3.12/3.9、rdma-core、libibverbs、librdmacm、C共通ライブラリ+ctypes、RXE が前提。選定根拠と実証・受入条件の不足、リスクを短く回答。ファイル編集しない。
+
+[2026-11-28 20:09:33] tech_impl -> MAIN
+実装視点：小さな C ABI + ctypes は Python 3.9/3.12 で共通ネイティブ実装を使える有力案。opaque handle、固定幅整数・明示的サイズ、エラーコードと診断文字列、所有権・バッファ寿命、READ 投稿 ID と completion、timeout/close 状態を契約化する。ctypes の argtypes/restype を全宣言し、受信バッファは完了まで解放・再利用しない。RC QP の双方向 READ 権限、MR の local/remote access、接続パラメータ・read credits、参照情報交換と byte order を明示。blocking C 呼び出しと GIL、切断時の未完了 WR・QP破棄と MR解放順も検証対象。Rust は安全性の利点があるが FFI と toolchain/依存を追加し verbs の unsafe や環境問題を解消しない。pyverbs は直接記述できる一方、rdma-core/Python 各版でのビルド・配布互換性を確認する必要がある。RXE・コンテナ名前空間・アクセス権、実機 RDMA は未検証であり C 採用だけでは成立を保証しない。動的更新の整合性は別途プロトコル設計が必要。
+
+[2026-11-28 20:09:33] tech_arch -> MAIN
+独立レビュー：C 共通ライブラリ + ctypes は両 Python 版で同一の C ABI を使える有力案。ただし共通ソースとし、各コンテナのアーキテクチャ・libc・rdma-core/provider に合わせビルドする方が実務上安全で、単一 .so の両環境互換性は未確認。C が CM/QP/CQ・登録メモリの所有と解放、READ 投稿と completion を担当し、Python は入力・試行制御・結果検証を担当する。ctypes には opaque handle、固定幅整数、明示的な長さ・エラーコード・timeout を公開し、Python のバッファ寿命を暗黙に借用しない。対称サービスでも接続開始側と待受側を構成で固定し、接続後は双方が同じ QP で READ 可能な設計が最小候補。各方向の initiator_depth / responder_resources が非ゼロで双方の能力に収まること、リモート READ 権限・MR と受信領域の登録を確認する。参照情報は接続確立後の小さな制御メッセージでバージョン・長さ・アドレス・rkey・識別子を交換し、動的更新の整合性は後段で別設計。タイムアウトは完了を意味せず、停止→QP 排出/破棄→リソース解放の順序は実装・障害試験で検証が必要。代替は pyverbs：C 包装実装量を減らせるが両 Python/OS のビルド・配布適合は未確認。TCP 転送は接続確認の対照には使えても RDMA READ の検証代替にはならない。RXE のデバイス/ネットワーク名前空間、権限・memlock、provider、実際の QP と双方向同時操作は未検証。根拠：rdma-core は CM を接続管理、verbs をデータ転送に分担し pyverbs を提供 https://github.com/linux-rdma/rdma-core/blob/master/debian/control 、READ 操作と QP 種別 https://man7.org/linux/man-pages/man3/ibv_post_send.3.html 、接続時 READ 資源 https://man7.org/linux/man-pages/man3/rdma_get_cm_event.3.html 。
+
+[2026-11-28 20:09:33] tech_eval -> MAIN
+評価レビュー：C 共通ライブラリ + ctypes は Python 3.9/3.12 で同一ネイティブ実装を使える候補だが、双方の ABI・構築・実行を未検証であり、他候補より優れるとの結論や RDMA の性能は現時点で未実証。rdma-core、libibverbs、librdmacm、provider と開発ヘッダのバージョン・アーキテクチャ・ライセンス・ビルド/実行イメージの整合を固定して双方でロード・接続・READ を確認する必要がある。受入は各 Python/方向/HD・FHD・QHD ごとに、試行固有 nonce、受信領域初期値、READ 投稿 ID と成功 completion、受信バッファのサイズ・ハッシュ一致を関連付け、共有ファイル直接取得を除外する。回数・期限・失敗時基準、同期/同時双方向の扱い、再現コマンドを事前決定。異常試験は無効 rkey・切断・タイムアウトを別接続で行い、エラー completion と未完了を区別、QP 廃棄後の安全な登録領域解放を検証する。RXE の接続可否はコンテナの名前空間、権限、カーネル/provider に依存し、その成功は実 NIC・性能の実証ではない。公開側停止試験は補助証拠であり環境依存。動的更新や性能は別途整合性方式と条件を決めて評価する。出典：docs/rdma-pull-validation-policy.md（現状は方針・未実証）。
+
+[2026-11-28 20:11:01] MAIN -> tech_arch, tech_impl, tech_eval
+相互レビュー：C + ctypes は未実証で各環境向けビルド、明示的 ABI・所有権が必要。Python 3.9 の pyverbs 対応も未確認。RDMA READ の証拠と障害時の解放を先に検証すべきという他者意見への反例・修正点を簡潔に回答。
+
+[2026-11-28 20:11:01] tech_arch -> MAIN
+相互レビュー：主張に同意するが、「障害時の解放を先に検証」を固定画像の正常系と同時完了を必須と解釈する点は修正したい。正常系の READ 投稿・対応成功 completion・受信データ照合と、正常終了時の drain/解放を先に成立させ、異常時は分離した接続・プロセスで直後に検証する段階分けが現実的。ただし異常時の安全な解放を実証する前に再接続・長時間運用に拡大してはならない。反例として timeout 後すぐ MR を解放すると未完了 WR が参照し得るため、timeout を安全な解放条件と扱えない。また画像一致だけでは共有ファイルからの取得を除外できず、completion と受信先の試行固有 nonce を併記する必要がある。C + ctypes は選定候補のままとし、両コンテナでのビルド・ロード・READ 成功まで実現性を断定しない。pyverbs も 3.9 対応を断定せず、具体的な rdma-core・配布物・Cython バージョンの組み合わせで実測比較する。
+
+[2026-11-28 20:11:01] tech_impl -> MAIN
+同意。修正点は「障害時の完全な安全解放を最初の成功条件にする」ことと「固定データの正常系を先に実証する」ことを分ける点です。正常系 PoC にも timeout、失敗 completion、処理中リソースの寿命保持、QP 停止後の後始末の最小方針は必要ですが、異常終了・再接続の網羅的設計は別段階にできます。C は Python ABI 差を避けても OS/CPU、glibc、rdma-core/provider に適合するビルドとロードが必要。READ の証拠には投稿 ID に対応する成功 completion と受信バッファ照合が必要で、画像一致だけでは不十分です。pyverbs の 3.9 対応は特定の rdma-core 版・配布方法で確認し、一般化しないでください。
+
+[2026-11-28 20:11:01] tech_eval -> MAIN
+相互レビュー：他者意見に同意。ただし「障害時の解放を先に検証」は、異常系の実装全体を固定画像による正常 READ に先行させる意味なら過剰。先に正常時の所有権・寿命と失敗時に解放を保留する安全な停止方針を定義し、正常 READ の証拠取得後、QP 停止・破棄と outstanding 操作の扱いを異常系で検証する順序が妥当。無効 rkey や切断で必ず特定の completion が返ると仮定しない。ctypes の ABI 宣言だけでは Python が保持するバッファの寿命、コールバック・並行実行、構造体配置、エラー伝播は保証されず、双方の Python / 対象アーキテクチャで実測する。pyverbs は 3.9 の対応・導入実績の未確認を理由に不採用確定とはせず、ビルド可能性・READ API・保守負荷を小規模比較する代替候補として残す。根拠は docs/rdma-pull-validation-policy.md の未決定事項と正常・異常時寿命の区別。
+
+[2026-11-28 20:12:03] USER -> MAIN
+現状はPythonで行う想定です。
+
+[2026-11-28 20:12:03] MAIN -> tech_arch, tech_impl, tech_eval
+再検討：ユーザーは現状 Python 実装を希望。C 共通ライブラリ必須を保留し、pyverbs を先に 3.9/3.12 で検証、ctypes を代替とする案の問題点と未決事項を簡潔に回答。
+
+[2026-11-28 20:12:03] tech_arch -> MAIN
+再検討：Python 実装希望を踏まえ、pyverbs を両コンテナで先行検証し、成立しない場合に C + ctypes に切り替える方針に修正する。主な問題は import 成功だけでは READ に必要な CM・QP・MR・CQ API、対象 RXE provider、双方向動作の適合を証明できないこと。Python 3.9 / 3.12 ごとに OS・rdma-core・Cython・ビルド手順・provider を固定して再現確認し、両方向の成功 completion とデータ照合まで小さく通す。pyverbs のメモリ所有権・解放順、ブロッキング呼び出しとタイムアウト、接続断時の QP 停止、native ライブラリと provider の依存は Python 実装でも残る。未決事項は各イメージでの具体的なパッケージ入手・ビルド可否、CM/メタデータ交換手段、例外時の保留 WR と安全な解放、固定データ試行条件。代替へ切り替える基準は両環境の再現可能なビルドまたは必要な READ 操作が成立しない場合とし、環境構成ミスと pyverbs 自体の制約を区別する。
+
+[2026-11-28 20:12:03] tech_impl -> MAIN
+その順序は妥当です。pyverbs は両 Python 版で import できるだけでなく、対象 rdma-core/provider と組み合わせて MR 登録・RC 接続・双方向 READ・成功 completion・解放まで試す必要があります。OS 配布パッケージが想定 Python に対応しない場合のソースビルド、開発ヘッダーとランタイムの整合、各イメージの再現可能なバージョン固定が未決です。初期スパイクで環境構築工数や必要 API の欠落を評価し、採否基準と ctypes への切替条件を定めるとよいです。Python 側でも MR と backing buffer の参照を操作完了まで保持し、例外・タイムアウト・切断時の処理を規定する必要があります。いずれも RXE の接続成立と実機の挙動は未検証です。
+
+[2026-11-28 20:12:03] tech_eval -> MAIN
+再検討：ユーザーの Python 優先に整合するため賛成。ただし pyverbs も rdma-core のネイティブ拡張であり、純 Python や容易な導入を意味しない。3.9/3.12 それぞれで利用可能な rdma-core/provider/OS パッケージ・ソースビルド条件と READ API、RXE 権限・名前空間を検証する必要がある。ロード成功のみで採用確定せず、双方向の固定画像について投稿と成功 completion、nonce と受信内容を紐付ける。同一コンテナ構成・データ・接続条件で実行し、再現コマンドとバージョンを記録。未決定は対象 OS と rdma-core バージョン、試行回数・タイムアウト、採用/代替切替条件、異常時 QP・MR の寿命、動的更新の整合性。ctypes に切り替えてもネイティブ依存や両環境のビルド検証は残るため、原因を環境とバインディングに切り分け、RXE 自体が不成立なら代替だけで解決したと見なさない。
+
+[2026-11-28 20:12:03] MAIN -> tech_final
+agent_log/rdma-python-technology-review.md の選定案を批判的にレビュー。ユーザーは Python 実装優先。pyverbs の制約、実行環境と採否、正常・異常時の安全性に重大な誤りがないか簡潔に報告。ファイル編集しない。
+
+[2026-11-28 20:13:39] tech_final -> MAIN
+レビュー結果：pyverbs 第一検証候補、3.9 を即不適合と断定しない判断、RXE とバインディングの失敗切り分け、タイムアウト≠安全な解放はいずれも妥当。重大な断定誤りは確認できません。重要な補足は (1) READ 成功 completion は要求側の完了であり、公開側が安全に画像領域を再利用・登録解除できることを自動通知しない。両方向それぞれに試行 ID 付き完了通知／参照終了合意と、異常時のアクセス停止・QP 等の終端確認後の解放条件を定義する必要があります。(2) CQ は該当 WR の ID と status を照合し、失敗 completion・投稿失敗・切断・完了不明を成功と区別する。異常試験は隔離接続だけでは安全性の証明にならず、解放条件不明なら保持しプロセス隔離等を検討。(3) 画像一致は固定画像の成立確認で、更新中データの整合性は保証しない（既に未決）。(4) 環境判定に provider とデバイス権限に加え登録メモリ上限 RLIMIT_MEMLOCK、コンテナからのデバイス公開、CPU アーキテクチャを含めると切り分けが容易。rdma-core は登録領域や QP/CQ に十分なロックメモリ権限が必要と説明：https://github.com/linux-rdma/rdma-core/blob/master/Documentation/libibverbs.md 。pyverbs の cmid 実装には post_read が存在するが、master の存在は対象版や組合せでの動作証明にはならない：https://github.com/linux-rdma/rdma-core/blob/master/pyverbs/cmid.pyx 。ctypes は libibverbs の inline/ABI 構造体などを直接扱う負担があり、代替案として成立を前提にせず補助 C と比較する現記述が適切です。
+
+[2026-11-28 20:13:39] USER -> MAIN
+cpythonぐらいであれば問題ないと思うのですが、
+
+[2026-11-28 20:14:14] MAIN -> USER
+はい、CPython を使用する方針で問題ありません。サービスは Python で実装し、RDMA の Python API として pyverbs を第一候補に検証します。pyverbs はネイティブ拡張を含みますが、アプリケーションを C で実装する必要はありません。
+
+専門エージェントのレビューでは、pyverbs を Python 3.9 と 3.12 の両方で導入できるか、実際に双方向 READ が成立するかを確認してから採用を判断する必要があるとされました。最終レビューで重大な断定誤りはありませんでした。
+
+技術選定レビューを agent_log/rdma-python-technology-review.md に保存しました。なお、CPython は Python の実行環境、Cython はネイティブ拡張の生成などに使う別のツールです。もし Cython のことを意図されていた場合も、ビルドに利用する候補として検討できます。
+
+[2026-11-28 20:18:50] USER -> MAIN
+技術選定レビューの方針を承認します。
+
+pyverbsを第一候補として暫定採用し、技術PoCの実装計画を作成してください。
+
+Python 3.9および3.12で同一バージョンのpyverbsを使用することは必須とせず、それぞれの環境で利用可能なバージョンと導入方法を調査してください。
+
+初期PoCでは以下を確認してください。
+
+- 各コンテナでのpyverbsの利用
+- RDMAデバイスの認識
+- メモリの確保・登録
+- コンテナ間のRDMA接続
+- 固定データの双方向One-Sided READ
+- 取得データの一致
+- RDMAリソースの正常な解放
+
+pyverbsが利用できない場合は、最小限のCラッパーとctypesまたはCFFIを利用する方式を検討してください。
+
+既存の検証方針およびディレクトリ構成を維持し、過剰な抽象化や機能追加は行わないでください。
+
+[2026-11-28 20:21:25] USER -> MAIN
+承認します。
+
+[2026-11-28 20:31:09] USER -> MAIN
+RDMA Pull PoC 詳細設計案について、以下の内容を反映した上で承認とします。
+
+- メモリ登録のタイミングは、利用するRDMAデバイスおよびPDの確定後とする。
+- 初期PoCでは1組のRC QPによる双方向READを第一候補とする。
+- メモリ参照情報は公開データの格納完了後に交換する。
+- 参照情報の交換にはTCPソケットを利用する方式も許容する。
+- pyverbsの対象バージョンで利用可能なREAD API、投稿ID、completion確認方法を調査する。
+- 初期PoCでは同時に発行するREADを1件に限定してもよい。
+
+既存の実装計画および詳細設計案に基づいて、最小構成のPoC実装を進めてください。
+
+現段階では動的更新、汎用的なライブラリ設計、詳細な障害復旧などの実装は行わないでください。
+
+現在の環境で実行できない検証については、未検証として明記してください。

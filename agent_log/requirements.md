@@ -6,6 +6,10 @@ SOT 軸の追跡と TAM の位置付けは [検討メモ](tam-proposal.md) を�
 
 IO_ENV 単位の要件・仕様は [議論記録](../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md) を参照。新しい提案は未承認。
 
+IO_ENV 初期サービスの [設計候補](../worklog/discussions/20261127-221530-io-env-design/conclusion.md) は未承認。ユーザーは複数カメラの1ウィンドウ同時表示を指定し、保存機能を一旦保留した。対象環境や通信方式等は確認中。
+
+コンテナ間通信について、ユーザーは RDMA ベースの汎用共有ライブラリを希望。既存 gRPC 構想との関係と方式選定は [Phase 0 議論](../worklog/discussions/20261128-152515-rdma-phase0/conclusion.md) で検討中。方式・実装・既存合意の変更は未確定。
+
 最終更新: 2026-11-25
 
 ## 目的

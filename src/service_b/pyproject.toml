@@ -1,0 +1,12 @@
+[project]
+name = "miohiki-service-b"
+version = "0.1.0"
+requires-python = ">=3.9,<3.10"
+dependencies = [
+    "eclipse-zenoh==1.10.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<9",
+]

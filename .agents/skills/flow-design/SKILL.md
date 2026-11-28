@@ -6,3 +6,5 @@ description: 承認済み要件を基に専門 Agent とアーキテクチャ・
 自然文の議題または既存 Markdown ファイルのパスを受け取る。承認済み要件を確認し、構成、責務、インターフェース、障害や代替案を検討する。必要な要件が未承認なら設計の前提と未決定事項として示す。
 
 プロジェクトルートの `.agents/skills/references/discussion.md` を読み、その議論・記録手順を実行する。
+
+コードの設計・計画・実装・テスト・レビューでは `.codex/guidelines/coding-standards.md` を参照する。

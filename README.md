@@ -2,13 +2,77 @@
 
 複数のDetection結果やSOTを元に、なるべく依存を減らしたMOT開発。
 
+## ディレクトリ構成
+
+主要なファイルとディレクトリは次のとおりです。
+
+```text
+.
+├── compose.yaml                  # サービス A・B の Compose 設定
+├── docker/
+│   ├── service-a/Dockerfile      # Python 3.12 のイメージ
+│   └── service-b/Dockerfile      # Python 3.9 のイメージ
+├── src/
+│   ├── common/                   # 両サービスで使うコード
+│   ├── service_a/                # A のコードと uv の依存定義・ロック
+│   └── service_b/                # B のコードと uv の依存定義・ロック
+├── data/                         # 各イメージにコピーする検証データ
+│   ├── HD/                       # HD のフレーム画像
+│   ├── FHD/                      # FHD のフレーム画像
+│   └── QHD/                      # QHD のフレーム画像
+├── docs/                         # 要件や検証方針
+├── agent_log/                    # 要件・方針などの検討記録
+├── worklog/                      # 議論や作業のログ
+├── prompts/                      # ワークフロー設定用の依頼文
+├── .agents/                      # Agent と Skill の設定
+├── .codex/                       # Codex のガイドラインなど
+└── AGENTS.md                     # プロジェクト共通の作業ルール
+```
+
+`data/` は各自が用意する検証データです。
+
+## Zenoh の動作確認
+
+Docker Engine と Docker Compose が必要です。`data/HD/`、`data/FHD/`、`data/QHD/` の `frame_001.png`〜`frame_003.png` を用意し、リポジトリのルートから実行します。各イメージは画像のコピーを `/data` に持ち、データ転送には共有 Volume や IPC を使いません。入力画像を変更した場合は再ビルドしてください。
+
+```bash
+docker compose -p miohiki-ab-demo up --build -d
+docker compose -p miohiki-ab-demo logs
+docker compose -p miohiki-ab-demo exec -T service-a python -m common.zenoh_frames service-b HD
+docker compose -p miohiki-ab-demo exec -T service-b python -m common.zenoh_frames service-a QHD
+docker compose -p miohiki-ab-demo down
+```
+
+両サービスは Zenoh の peer / TCP で接続し、それぞれの Queryable がメモリに保持した画像を応答します。取得側は必要なタイミングで Query を発行します。`HD`、`FHD`、`QHD` を指定でき、各画像は既定で 2 秒ごとに 3 フレームを巡回します。結果の `id`、`generation`、`size`、`sha256` は応答データから検証されます。環境変数 `FRAME_INTERVAL` で更新周期を変更できます。応答なしはタイムアウトとして扱います。
+
+各サービスは独立した `pyproject.toml` と `uv.lock` で Zenoh と pytest を管理し、uv でコンテナのシステム Python に同期します。Python 3.9 は互換性検証用です。旧 RDMA 調査の経緯は [調査結果](docs/research/rdma-poc-outcome.md) を参照してください。
+
+### 単体テスト
+
+既存コンテナ内で実行します。各コマンドはリポジトリのルートで実行してください。テスト用ファイルは各コンテナの一時ディレクトリにコピーします。
+
+```bash
+for service in service-a service-b; do
+  test_dir=$(docker compose -p miohiki-ab-demo exec -T "$service" mktemp -d)
+  docker compose -p miohiki-ab-demo cp tests/. "$service:$test_dir/"
+  docker compose -p miohiki-ab-demo cp pytest.ini "$service:$test_dir/pytest.ini"
+  docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" --collect-only -q
+  docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" -v
+done
+```
+
+テスト実装は [単体テスト方針](agent_log/unit-test-policy.md) を参照してください。
+
 ## 索引
 
+- [ディレクトリ構成](#ディレクトリ構成)：主要なファイルと役割
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針とエージェント間のログ管理
+- [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
+- [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
 - [現在の要件と検討事項](agent_log/requirements.md)：合意済み方針、提案、未決事項
 - [検討記録の一覧](agent_log/README.md)：要件・設計・開発運用に関する文書
 - [マルチエージェントの使い方](agent_log/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
