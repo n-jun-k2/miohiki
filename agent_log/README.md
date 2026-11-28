@@ -11,3 +11,4 @@
 - [Git・GitHub 開発ワークフロー構築案（承認済み）](git-workflow-proposal.md)
 - [IO_ENV の要件・仕様整理（提案・未承認）](../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md)
 - [調査報告・文書化ワークフロー構築案（承認済み）](reporting-workflow-proposal.md)
+- [RDMA Pull 検証レビュー（提案）](../worklog/discussions/20261128-194643-rdma-pull-review/conclusion.md)：双方向 READ の検証と未決事項

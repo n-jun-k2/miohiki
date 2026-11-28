@@ -2,6 +2,36 @@
 
 複数のDetection結果やSOTを元に、なるべく依存を減らしたMOT開発。
 
+## ディレクトリ構成
+
+主要なファイルとディレクトリは次のとおりです。
+
+```text
+.
+├── compose.yaml                  # サービス A・B の Compose 設定
+├── compose.rdma.yaml             # RDMA デバイスを使う場合の追加設定
+├── docker/
+│   ├── service-a/Dockerfile      # Python 3.12 のイメージ
+│   └── service-b/Dockerfile      # Python 3.9 のイメージ
+├── src/
+│   ├── common/                   # 両サービスで使うコード
+│   ├── service_a/                # A のコードと uv の依存定義・ロック
+│   └── service_b/                # B のコードと uv の依存定義・ロック
+├── data/                         # 検証データ（各コンテナの /data）
+│   ├── HD/                       # HD のフレーム画像
+│   ├── FHD/                      # FHD のフレーム画像
+│   └── QHD/                      # QHD のフレーム画像
+├── docs/                         # 要件や検証方針
+├── agent_log/                    # 要件・方針などの検討記録
+├── worklog/                      # 議論や作業のログ
+├── prompts/                      # ワークフロー設定用の依頼文
+├── .agents/                      # Agent と Skill の設定
+├── .codex/                       # Codex のガイドラインなど
+└── AGENTS.md                     # プロジェクト共通の作業ルール
+```
+
+`data/` は各自が用意する検証データです。
+
 ## Docker の動作確認
 
 ルートの `compose.yaml` と `docker/` に、独立した Python サービス A・B を起動する最小構成があります。Docker Engine と Docker Compose が必要です。リポジトリのルートで実行してください。
@@ -46,11 +76,13 @@ docker compose -p miohiki-ab-demo -f compose.yaml -f compose.rdma.yaml exec serv
 
 ## 索引
 
+- [ディレクトリ構成](#ディレクトリ構成)：主要なファイルと役割
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針とエージェント間のログ管理
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
+- [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
 - [現在の要件と検討事項](agent_log/requirements.md)：合意済み方針、提案、未決事項
 - [検討記録の一覧](agent_log/README.md)：要件・設計・開発運用に関する文書
 - [マルチエージェントの使い方](agent_log/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
