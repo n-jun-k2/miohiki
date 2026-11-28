@@ -2,6 +2,48 @@
 
 複数のDetection結果やSOTを元に、なるべく依存を減らしたMOT開発。
 
+## Docker の動作確認
+
+ルートの `compose.yaml` と `docker/` に、独立した Python サービス A・B を起動する最小構成があります。Docker Engine と Docker Compose が必要です。リポジトリのルートで実行してください。
+
+```bash
+docker compose -p miohiki-ab-demo up --build -d
+docker compose -p miohiki-ab-demo ps
+docker compose -p miohiki-ab-demo logs
+docker compose -p miohiki-ab-demo down
+```
+
+両サービスは起動メッセージを出して待機します。現段階では RDMA やサービス間のデータ通信は実装していません。
+
+`docker/service-a/` と `docker/service-b/` に各イメージの設定、`src/service_a/` と `src/service_b/` に各サービスのコード、`src/common/` に共通コードを置きます。各イメージのビルド時に、それぞれのサービスと共通コードをコピーします。
+
+検証用の `data/` は各コンテナの `/data` に読み書き可能な状態でマウントされます。起動前に `data/` を用意してください。例えば HD の画像は `/data/HD/frame_001.png` から参照できます。このマウントは検証データの参照用であり、サービス間通信には使用しません。
+
+各サービスは `src/service_a/`、`src/service_b/` にそれぞれ `pyproject.toml` と `uv.lock` を持ち、uv で依存を個別に管理します。Docker ビルドではロックファイルを検証して依存をシステム Python にインストールし、仮想環境は作成しません。サービス A は Python 3.12、サービス B は Python 3.9 を使用します。Python バージョンを変更する場合は各 Dockerfile と `requires-python` を整合させ、`uv.lock` も更新してください。共通コードは両方の Python バージョンに対応させてください。Python 3.9 はサポート終了済みのため、旧環境との互換性検証用です。
+
+各イメージに `UV_SYSTEM_PYTHON=1` と `UV_PROJECT_ENVIRONMENT=/usr/local` を設定し、uv の pip 操作とプロジェクト操作の両方でコンテナ内のシステム Python を対象にします。`uv sync` は対象環境の不要なパッケージを削除するため、実行時は注意してください。また `uv add` などコンテナ内で行った変更は、ソースをマウントしていない限りホストには保存されません。
+
+依存を追加する場合は、ホストに uv 0.9.26 を用意し、例えばサービス A に対して次を実行します（`<package>` をパッケージ名に置き換えます）。`--no-sync` によりホストにも仮想環境を作成しません。変更した `pyproject.toml` と `uv.lock` を一緒に管理し、イメージを再ビルドしてください。
+
+```bash
+uv add --project src/service_a --no-sync <package>
+docker compose -p miohiki-ab-demo up --build -d
+```
+
+### RDMA の利用準備
+
+各イメージに `libibverbs`、`librdmacm`、プロバイダー、開発ヘッダーおよび診断ツールを導入しています。Python 標準の `ctypes` から共有ライブラリを読み込めます。Python 用の高水準バインディング（pyverbs）や RDMA 通信処理はまだ導入していません。
+
+RDMA 対応の Linux ホストでドライバーとデバイスを用意し、`/dev/infiniband/uverbs0` および `/dev/infiniband/rdma_cm` が利用可能な場合、以下の追加設定で両コンテナに割り当てます。デバイス番号が異なる場合は `RDMA_UVERBS_DEVICE` を設定してください。
+
+```bash
+docker compose -p miohiki-ab-demo -f compose.yaml -f compose.rdma.yaml up --build -d
+docker compose -p miohiki-ab-demo -f compose.yaml -f compose.rdma.yaml exec service-a ibv_devices
+docker compose -p miohiki-ab-demo -f compose.yaml -f compose.rdma.yaml exec service-b ibv_devices
+```
+
+`compose.rdma.yaml` は memlock の上限を解除します。デバイス権限、ホストの RDMA ドライバー、ネットワークと RDMA CM の設定は別途必要です。RXE やコンテナのネットワーク名前空間との組み合わせは環境依存であり、デバイスを渡すだけで通信できるとは限りません。現在の WSL 環境では RDMA デバイスを確認できておらず、通信は未検証です。
+
 ## 索引
 
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例

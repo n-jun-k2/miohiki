@@ -1,0 +1,24 @@
+services:
+  service-a:
+    build:
+      context: ./src
+      dockerfile: ../docker/service-a/Dockerfile
+    init: true
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+
+  service-b:
+    build:
+      context: ./src
+      dockerfile: ../docker/service-b/Dockerfile
+    init: true
+    volumes:
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
