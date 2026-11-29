@@ -18,3 +18,6 @@ wf-verify: docker compose config -q、build io-env、run --rm io-env、uv sync -
 
 [2026-11-29 15:14:23] 独立レビュー Agent -> メイン
 Critical なし。既存 A/B テストの未確認を Warning として指摘。追加の両コンテナ各 10 件成功を報告後に再レビューし、Warning 解消。CRLF 対応の diff check の成功も独立確認。残る Critical・Warning なし。
+
+[2026-11-29 15:35:46] メイン -> 記録
+Issue #7 の Done When を検証結果に合わせて更新、task.md に同期。コミット 2dcfd611f7e0333835406e5ac87e5869d430d796 を push し PR https://github.com/n-jun-k2/miohiki/pull/8 を作成。PR のベース main・HEAD・変更ファイル・本文・承認範囲を自己確認。競合なし、CI diff-check 成功。最終承認とマージは人間が行う。
