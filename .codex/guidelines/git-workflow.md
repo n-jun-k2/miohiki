@@ -1,8 +1,8 @@
 # Git・GitHub 開発ワークフロー
 
-承認済みの要求と設計・計画に基づき、関連 Issue を確認して重複を避ける。新規 Issue は背景、目的、要件、課題、範囲・対象外、実装方針、完了条件、テスト、依存と未決事項を含む案と計画を提示し、承認後に作成する。ユーザーの指示する範囲を優先する。
+GitHub Issue をタスク定義の正本とし、関連 Issue を確認して重複を避ける。作成・再利用は `create-task` とその4項目テンプレートに従う。目的・範囲の変更はユーザー承認後に Issue を更新し、Done When は検証に基づく達成分のみ更新する。ローカル写しと記録は `.codex/guidelines/worklog-policy.md` に従う。ユーザーの指示する範囲を優先する。
 
-GitHub Flow を基本とし、最新のデフォルトブランチから `{type}/{issue-number}-{short-description}` を作る。type は feature、fix、refactor、test、docs、chore、experiment、hotfix。英小文字・ハイフンを使う。未コミット変更や他者の作業を保全し、必要に応じ worktree を利用し、同一ファイルの同時編集を避ける。main への直接コミット・push、force push、git reset --hard、git clean、変更の破棄、保護規則の回避、自動マージは禁止。空リモートの初期化は通常手順と分けて提案し、具体的な承認を得る。
+GitHub Flow を基本とし、最新のデフォルトブランチから `{type}/{issue-number}-{short-description}` を作る。type は research、design、feature、fix、refactor、test、docs、chore、experiment、hotfix。Issue 番号はゼロ埋めしない。英小文字・ハイフンを使う。未コミット変更や他者の作業を保全し、必要に応じ worktree を利用し、同一ファイルの同時編集を避ける。main への直接コミット・push、force push、git reset --hard、git clean、変更の破棄、保護規則の回避、自動マージは禁止。空リモートの初期化は通常手順と分けて提案し、具体的な承認を得る。
 
 ## 新しい作業ブランチの準備
 

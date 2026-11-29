@@ -7,7 +7,7 @@
 - `$flow-requirements` に自然文や既存 Markdown のパスを渡して要件を整理する。
 - `$flow-discussion` に議題や既存 Markdown のパスを渡して複数の専門家と議論する。
 - `$flow-design` に承認済み要件やその Markdown のパスを渡して設計する。
-- `$flow-development` で承認済み要件から設計・計画・実装・検証・レビューを進める。`$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` は各工程を単独で扱う。
+- `$create-task` で4項目のタスクを定義し Issue を作成・再利用する。`$flow-development` で Issue の承認範囲に応じ調査・設計・実装・検証・レビューを進める。`$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` は各工程を単独で扱う。
 - `$wf-issue`、`$wf-branch`、`$wf-pr` は Git・GitHub の各工程を扱う。共通ルールは `.codex/guidelines/git-workflow.md` を参照する。
 - `$wf-report` に調査・議論・評価・進捗の資料を渡して報告書を作成する。必要に応じ `project_secretary` に報告書の編集範囲を指定する。
 
@@ -15,7 +15,7 @@
 
 ## 成果物
 
-議論ごとに `worklog/discussions/<日時>-<議題>/` に議題、各ラウンド、統合結果、レビュー、未決事項を記録する。議論を担当する専門 Agent はファイルを編集せず、メインが集約する。開発時は別の汎用 `worker` に担当ファイルを明示して実装を依頼できる。詳細は [開発段階の方針](development-agent-policy.md) を参照する。`agent_log/requirements.md` は現在の方針の索引として維持し、ユーザーが承認した要件は `docs/requirements/`、設計は `docs/architecture/`、技術調査は `docs/research/`、承認済みの判断は `docs/decisions/` に必要に応じて記録する。提案は承認前に承認済み資料へ移さない。
+Issue に属する議論はタスク配下の `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` に議題、各ラウンド、統合結果、レビュー、未決事項を記録する。議論を担当する専門 Agent はファイルを編集せず、メインが集約する。開発時は別の汎用 `worker` に担当ファイルを明示して実装を依頼できる。詳細は [開発段階の方針](development-agent-policy.md) を参照する。`agent_log/requirements.md` は現在の方針の索引として維持し、ユーザーが承認した要件は `docs/requirements/`、設計は `docs/architecture/`、技術調査は `docs/research/`、承認済みの判断は `docs/decisions/` に必要に応じて記録する。提案は承認前に承認済み資料へ移さない。
 
 サブエージェントの権限は親セッションに従う。議論担当の編集禁止は維持し、`project_secretary` は指定された報告書のみ編集する。Agent 定義中の制約は行動指示であり、独立したサンドボックスではない。モデルや接続、権限、同時実行数は利用環境に依存する。
 
