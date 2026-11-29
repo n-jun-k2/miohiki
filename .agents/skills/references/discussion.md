@@ -7,8 +7,8 @@
 3. Round 3: 親が反論を対象者に渡し、修正または不同意の理由と未解決点を受け取る。Agent 間の連絡は親が仲介する。
 4. 親が推奨案と理由、各意見、代替案との比較、合意・対立、採用しなかった案と理由、リスク、未検証事項、ユーザーの判断事項を統合する。多数決で決めず、意見の一致を強制しない。
 5. critical_reviewer を実際に起動し統合案をレビューさせる。重大な指摘には最大1回だけ再検討を行い、解消しない指摘を未解決として残す。
-6. 議論記録を作成し、ユーザーに報告し判断を待つ。承認を得るまで提案を承認済み要件・設計に昇格しない。
+6. 議論記録を作成して報告する。承認と停止は `.codex/guidelines/approval-policy.md` に従い、承認済みタスク内の設計・判断は工程ごとの承認を待たず後続に渡す。範囲外の提案や未決事項を合意済みと扱わない。
 
 各ラウンドの回答は Agent 名、実施状況、主張、根拠と出典を残す。議論は原則3ラウンドで、最終レビューと最大1回の再検討は別工程。起動できない Agent、未実施のラウンド・レビューは明示し、単一 Agent の役割演技で代替しない。起動や処理が途中で失敗したら利用可能な結果だけを記録し、完了したと偽らない。外部資料は出典を記録し、未検証の性能や新規性を保証しない。
 
-Issue に属する議論は該当タスクの `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` を作り、agenda.md、round-1.md、round-2.md、round-3.md、conclusion.md、review.md、open-questions.md を親だけが作成・編集する。未実施の工程も理由を記録する。agent_log の現状と索引を更新する。ユーザーが承認した要件は docs/requirements、設計は docs/architecture、調査は docs/research、承認済み判断は docs/decisions に必要に応じて保存し、議論への参照を付ける。既存資料と矛盾する場合は勝手に変更せず論点として扱う。
+Issue に属する議論は該当タスクの `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` を作り、agenda.md、round-1.md、round-2.md、round-3.md、conclusion.md、review.md、open-questions.md を親だけが作成・編集する。未実施の工程も理由を記録する。agent_log の現状と索引を更新する。タスク承認範囲内の具体化と合意済みの要件は docs/requirements、設計は docs/architecture、調査は docs/research、判断は docs/decisions に必要に応じて保存し、議論への参照を付ける。未決事項を確定として保存しない。既存資料と矛盾する場合は勝手に変更せず論点として扱う。

@@ -17,6 +17,8 @@
 - Git・GitHub 操作は `.codex/guidelines/git-workflow.md` の共通ルールに従う。
 - 権限・認証・環境等で操作が失敗した場合は、停止箇所と状況に合う手動 CLI・確認方法・再開点を案内する。詳細は Git ワークフローを参照する。
 
+承認と停止条件の正本は `.codex/guidelines/approval-policy.md` とする。
+
 ## タスクと作業ログ
 
 - 原則として GitHub Issue を起点に作業する。タスクの定義・Issue 作成は `create-task` を使用し、Goal、Context Pointers、Constraints、Done When の4項目で構成する。
