@@ -1,6 +1,7 @@
 *
 !src/
 !src/**
+!pytest.ini
 !data/
 !data/HD/
 !data/HD/**

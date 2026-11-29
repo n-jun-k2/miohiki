@@ -8,12 +8,14 @@
 
 ```text
 .
-├── compose.yaml                  # サービス A・B の Compose 設定
+├── compose.yaml                  # IO_ENV・サービス A・B の Compose 設定
 ├── docker/
+│   ├── io-env/Dockerfile         # IO_ENV のイメージ
 │   ├── service-a/Dockerfile      # Python 3.12 のイメージ
 │   └── service-b/Dockerfile      # Python 3.9 のイメージ
 ├── src/
 │   ├── common/                   # 両サービスで使うコード
+│   ├── io_env/                   # IO_ENV のコードと uv 依存定義・テスト
 │   ├── service_a/                # A のコードと uv の依存定義・ロック
 │   └── service_b/                # B のコードと uv の依存定義・ロック
 ├── data/                         # 各イメージにコピーする検証データ
@@ -31,12 +33,25 @@
 
 `data/` は各自が用意する検証データです。
 
+## IO_ENV の起動とテスト
+
+Docker Engine と Docker Compose が必要です。リポジトリのルートで次を実行します。IO_ENV は起動確認メッセージを表示して正常終了します。現時点では映像取得や通信は実装していません。
+
+```bash
+docker compose build io-env
+docker compose run --rm io-env
+docker compose run --rm io-env python -m pytest io_env/tests --collect-only -q
+docker compose run --rm io-env python -m pytest io_env/tests -v
+```
+
+IO_ENV は Python 3.12 と uv を使用し、`src/io_env/pyproject.toml` と `uv.lock` の開発用依存をコンテナのシステム Python に同期します。pytest の日本語ケース名はルートの `pytest.ini` で表示を設定しています。
+
 ## Zenoh の動作確認
 
 Docker Engine と Docker Compose が必要です。`data/HD/`、`data/FHD/`、`data/QHD/` の `frame_001.png`〜`frame_003.png` を用意し、リポジトリのルートから実行します。各イメージは画像のコピーを `/data` に持ち、データ転送には共有 Volume や IPC を使いません。入力画像を変更した場合は再ビルドしてください。
 
 ```bash
-docker compose -p miohiki-ab-demo up --build -d
+docker compose -p miohiki-ab-demo up --build -d service-a service-b
 docker compose -p miohiki-ab-demo logs
 docker compose -p miohiki-ab-demo exec -T service-a python -m common.zenoh_frames service-b HD
 docker compose -p miohiki-ab-demo exec -T service-b python -m common.zenoh_frames service-a QHD

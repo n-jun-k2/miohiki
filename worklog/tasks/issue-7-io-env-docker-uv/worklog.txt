@@ -1,0 +1,20 @@
+[日時不明] ユーザー -> メイン
+$create-task IO_ENVのDocker環境及びsrc/配下にIO_ENVで使用するUV対応ならびにエントリーポイントとなるpythonスクリプトの定義
+
+[2026-11-29 15:02:09] メイン -> 記録
+既存構成、要件、Issue #5 とラベルを確認し、task.md に Issue 案を作成。Issue #5 は Docker 実装を対象外として終了済み。分類は chore、既存ラベル enhancement を提案。Issue 作成の承認待ち。
+
+[日時不明] ユーザー -> メイン
+Issue 案の全文を改訂。内容は同ディレクトリの task.md を参照。コーディング規約の参照のみ実在パスに具体化。作成承認待ち。
+
+[2026-11-29 15:10:44] メイン -> 記録
+ユーザーが Issue 案と実装から PR までを承認。Issue #7 を作成。pending の記録を引き継いだ。対象のみ stash に退避し main を fast-forward 更新、chore/7-io-env-docker-uv を作成して stash apply --index で復元。stash は保全。
+
+[2026-11-29 15:14:23] メイン -> 記録
+wf-implement と wf-test を適用し、担当 Agent が Dockerfile、uv 定義・ロック、最小起動、pytest、Compose、README、.dockerignore を実装。既存 pytest.ini を利用。Python 3.12 と uv は service-a と同じ構成。仮想環境は作成しない。
+
+[2026-11-29 15:14:23] メイン -> 記録
+wf-verify: docker compose config -q、build io-env、run --rm io-env、uv sync --project io_env --locked --no-install-project は成功。IO_ENV コンテナで pytest --collect-only -q および -v は成功、1 件合格、日本語 ID を確認。IO_ENV 専用テストはこのコンテナを対象とする。既存 service-a / service-b のイメージをビルドし、それぞれ既存テスト 10 件に合格。映像取得、GUI、通信と実機は対象外。README の既存 CRLF に対応する CI と同じ git -c core.whitespace=cr-at-eol diff --check は成功。
+
+[2026-11-29 15:14:23] 独立レビュー Agent -> メイン
+Critical なし。既存 A/B テストの未確認を Warning として指摘。追加の両コンテナ各 10 件成功を報告後に再レビューし、Warning 解消。CRLF 対応の diff check の成功も独立確認。残る Critical・Warning なし。

@@ -1,4 +1,10 @@
 services:
+  io-env:
+    build:
+      context: .
+      dockerfile: docker/io-env/Dockerfile
+    init: true
+
   service-a:
     build:
       context: .
