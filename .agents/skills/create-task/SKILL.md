@@ -12,3 +12,5 @@ description: 自然文の依頼をタスクに整理し、既存 Issue の再利
 5. 認証・権限・通信の失敗時は作成したことにせず、案と経緯を worklog 規約に従い保存し、手動確認方法と再開点を報告する。Issue の登録または再利用に成功し、実行依頼がある場合のみ `flow-development` に引き継ぐ。作成のみの依頼ではここまでとする。
 
 Issue は正本。目的や範囲の変更は承認後に更新し、Done When は検証結果に基づき達成分のみ更新して `task.md` と同期する。Issue の終了と Git・PR 操作は `.codex/guidelines/git-workflow.md` に従う。
+
+入力：ユーザー依頼・既存 Issue。出力：Issue と `task.md` の写し、必要な経緯。完了：本文・承認状態を確認し、作成のみか実行までかを区別する。 タスク成果物の扱いは `.codex/guidelines/worklog-policy.md` に従う。

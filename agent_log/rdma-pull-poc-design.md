@@ -30,3 +30,5 @@
 ## 未決定事項
 
 各 Python に適合する pyverbs・Cython・rdma-core 版と配布経路、CM・制御メッセージの具体 API、接続・終了のタイムアウト値、対象 provider における異常時の安全な解放条件。pyverbs を利用できない場合の最小 C ラッパーと ctypes または CFFI の採否は調査結果に基づいて検討する。
+
+**正本と現状：** 設計の正本は [docs/architecture/rdma-pull-poc.md](../docs/architecture/rdma-pull-poc.md)。本文は当時の記録として保持する。開発は保留され、実装状況は [進捗](rdma-pull-poc-progress.md) を参照。

@@ -27,7 +27,7 @@
 
 ## 要件・設計の検討
 
-- 検討中の方針は `agent_log/` に記録し、合意済み、提案、未決定を区別する。
+- 合意済み、提案、未決定を区別し、正本と成果物の保存・引継ぎは `.codex/guidelines/worklog-policy.md` に従う。
 - 複数の専門家による要件整理・議論・設計には、それぞれ `flow-requirements`、`flow-discussion`、`flow-design` を利用する。手順は各 Skill とその参照先に従う。
 - 承認済みの要件・設計と議論記録の扱いは `agent_log/multi-agent-workflow.md` を参照する。
 

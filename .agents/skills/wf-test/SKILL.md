@@ -10,3 +10,5 @@ description: 要件と設計に対応するテストを設計し、必要なテ�
 テストケースの充足性を確認し、`agent_log/unit-test-policy.md` に従う。
 
 コードの設計・計画・実装・テスト・レビューでは `.codex/guidelines/coding-standards.md` を参照する。
+
+入力：要件・計画のパスと対象。出力：必要なテストと結果・未検証。完了：対象要件との対応を明示して引き継ぐ。 タスク成果物の扱いは `.codex/guidelines/worklog-policy.md` に従う。
