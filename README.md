@@ -15,9 +15,10 @@
 │   └── service-b/Dockerfile      # Python 3.9 のイメージ
 ├── src/
 │   ├── common/                   # 両サービスで使うコード
-│   ├── io_env/                   # IO_ENV のコードと uv 依存定義・テスト
+│   ├── io_env/                   # IO_ENV のコードと uv 依存定義
 │   ├── service_a/                # A のコードと uv の依存定義・ロック
 │   └── service_b/                # B のコードと uv の依存定義・ロック
+├── tests/                        # 単体テスト（common/ は共通、io_env/ は IO_ENV 用）
 ├── data/                         # 各イメージにコピーする検証データ
 │   ├── HD/                       # HD のフレーム画像
 │   ├── FHD/                      # FHD のフレーム画像
@@ -40,8 +41,8 @@ Docker Engine と Docker Compose が必要です。リポジトリのルート�
 ```bash
 docker compose build io-env
 docker compose run --rm io-env
-docker compose run --rm io-env python -m pytest io_env/tests --collect-only -q
-docker compose run --rm io-env python -m pytest io_env/tests -v
+docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m pytest -c /app/pytest.ini /tests/io_env --collect-only -q
+docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m pytest -c /app/pytest.ini /tests/io_env -v
 ```
 
 IO_ENV は Python 3.12 と uv を使用し、`src/io_env/pyproject.toml` と `uv.lock` の開発用依存をコンテナのシステム Python に同期します。pytest の日本語ケース名はルートの `pytest.ini` で表示を設定しています。
@@ -64,12 +65,12 @@ docker compose -p miohiki-ab-demo down
 
 ### 単体テスト
 
-既存コンテナ内で実行します。各コマンドはリポジトリのルートで実行してください。テスト用ファイルは各コンテナの一時ディレクトリにコピーします。
+既存コンテナ内で実行します。各コマンドはリポジトリのルートで実行してください。共通テストは各コンテナの一時ディレクトリにコピーします。IO_ENV 固有テストは上記の IO_ENV 用コマンドで実行します。
 
 ```bash
 for service in service-a service-b; do
   test_dir=$(docker compose -p miohiki-ab-demo exec -T "$service" mktemp -d)
-  docker compose -p miohiki-ab-demo cp tests/. "$service:$test_dir/"
+  docker compose -p miohiki-ab-demo cp tests/common/. "$service:$test_dir/"
   docker compose -p miohiki-ab-demo cp pytest.ini "$service:$test_dir/pytest.ini"
   docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" --collect-only -q
   docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" -v

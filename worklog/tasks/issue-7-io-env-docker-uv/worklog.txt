@@ -21,3 +21,27 @@ Critical なし。既存 A/B テストの未確認を Warning として指摘。
 
 [2026-11-29 15:35:46] メイン -> 記録
 Issue #7 の Done When を検証結果に合わせて更新、task.md に同期。コミット 2dcfd611f7e0333835406e5ac87e5869d430d796 を push し PR https://github.com/n-jun-k2/miohiki/pull/8 を作成。PR のベース main・HEAD・変更ファイル・本文・承認範囲を自己確認。競合なし、CI diff-check 成功。最終承認とマージは人間が行う。
+
+[日時不明] ユーザー -> メイン
+IO_ENV の単体テストを src/io_env/tests から tests/io_env に移す。サービス別テスト配置を単体テスト方針に定義し、pytest.ini はルートで共通管理、pytest はサービス別 uv dev 依存、既存コンテナで実行する。README や Agent・Skill 等を整合し、独立レビューと再検証を行う。Issue #7 と既存ブランチ・PR で修正を継続することを承認。マージは行わない。
+
+[日時不明] メイン -> 記録
+Issue #7 に承認済みの制約と追加完了条件を反映し、task.md と同期。実装担当 Agent に配置変更・規約・README の整合を依頼。
+
+[2026-11-29 16:42:21] メイン -> 記録
+実装担当がテストを tests/io_env/test_main.py へ移動し、unit-test-policy.md と README の実行手順を更新。既存共通テストは A/B 向け、IO_ENV テストは IO_ENV 向けに分離。各担当の規約参照に矛盾なし。docker compose config -q、IO_ENV の再ビルド・起動・README 記載のマウントを使った pytest --collect-only と -v が成功、1 件合格、日本語 ID 表示。通常サンドボックスではマウント付き Docker 実行がソケット権限エラーとなり、権限付きで再実行して成功。CI 同等の CRLF 対応 diff --check 成功。
+
+[2026-11-29 16:42:21] 独立レビュー Agent -> メイン
+移動前後のテスト内容一致、src にテストなし、方針と Agent・Skill・README の整合を確認。構成検証と diff check 成功。Critical・Warning なし。コンテナ内 pytest はメインが実行済み。
+
+[2026-11-29 16:42:21] メイン -> 記録
+追加完了条件の達成を Issue #7 に反映し task.md に同期。PR #8 を更新する。マージはしない。
+
+[日時不明] ユーザー -> メイン
+tests/common/も必要なので修正して
+
+[日時不明] メイン -> 記録
+追加指示に従い、既存共通テストの tests/common/ への移動と対応手順・規約の更新を Issue #7 に反映し実装担当に依頼。
+
+[2026-11-29 16:43:37] メイン -> 記録
+共通テストを tests/common/ に移動し、README と単体テスト方針を更新。service-a・service-b 各コンテナで共通テストの収集と実行を行い、各 10 件合格、日本語 ID を確認。移動テストは内容不変。独立再レビューは Critical・Warning なし。Issue の完了条件を更新し task.md に同期。
