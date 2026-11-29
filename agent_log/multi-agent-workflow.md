@@ -15,7 +15,7 @@
 
 ## 成果物
 
-Issue に属する議論はタスク配下の `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` に議題、各ラウンド、統合結果、レビュー、未決事項を記録する。議論を担当する専門 Agent はファイルを編集せず、メインが集約する。開発時は別の汎用 `worker` に担当ファイルを明示して実装を依頼できる。詳細は [開発段階の方針](development-agent-policy.md) を参照する。`agent_log/requirements.md` は現在の方針の索引として維持し、ユーザーが承認した要件は `docs/requirements/`、設計は `docs/architecture/`、技術調査は `docs/research/`、承認済みの判断は `docs/decisions/` に必要に応じて記録する。提案は承認前に承認済み資料へ移さない。
+Issue に属する議論はタスク配下の `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` に議題、各ラウンド、統合結果、レビュー、未決事項を記録する。議論を担当する専門 Agent はファイルを編集せず、メインが集約する。開発時は別の汎用 `worker` に担当ファイルを明示して実装を依頼できる。詳細は [開発段階の方針](development-agent-policy.md) を参照する。`agent_log/requirements.md` は現在の方針の索引として維持し、ユーザーが承認した要件は `docs/requirements/`、設計は `docs/architecture/`、技術調査は `docs/research/`、承認済みの判断は `docs/decisions/` に必要に応じて記録する。タスク承認範囲内の具体化と未決事項を区別し、承認と停止は `.codex/guidelines/approval-policy.md` に従う。
 
 サブエージェントの権限は親セッションに従う。議論担当の編集禁止は維持し、`project_secretary` は指定された報告書のみ編集する。Agent 定義中の制約は行動指示であり、独立したサンドボックスではない。モデルや接続、権限、同時実行数は利用環境に依存する。
 

@@ -1,5 +1,7 @@
 # 調査報告・文書化ワークフロー構築案（承認済み）
 
+> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../.codex/guidelines/approval-policy.md) を正本とする。
+
 2026-11-26。対象: [setup-reporting-workflow.md](../prompts/setup-reporting-workflow.md) と、操作が権限等で失敗した際に手動 CLI と再開手順を示すユーザー指示。既存の共通作業ログ、議論記録、承認済み資料の扱いは維持する。
 
 ## 現状と役割分担

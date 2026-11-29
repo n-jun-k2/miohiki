@@ -1,5 +1,7 @@
 # 開発ワークフロー構築案（承認済み）
 
+> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../.codex/guidelines/approval-policy.md) を正本とする。
+
 2026-11-26。入力: [setup-dev-workflow.md](../prompts/setup-dev-workflow.md)。既存の [開発 Agent 方針](development-agent-policy.md)、[議論手順](../.agents/skills/references/discussion.md)、[合意済み要件](../docs/requirements/sot-detection-evaluation.md) を再利用する。IO_ENV の要件は一部検討中で、全体の設計や実装計画は未承認。アプリケーションコード、言語・ビルド・テスト環境は現時点で未確定。Codex CLI は 0.172.0。公式の [Codex multi-agent](https://developers.openai.com/codex/multi-agent) と [skills](https://developers.openai.com/codex/skills) を確認したが、実際の設定認識と実行可能性は作成後に検証する。
 
 ## Agent の責務

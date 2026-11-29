@@ -1,5 +1,7 @@
 # Git・GitHub 開発ワークフロー構築案（承認済み）
 
+> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../.codex/guidelines/approval-policy.md) を正本とする。
+
 2026-11-26。[setup-git-workflow.md](../prompts/setup-git-workflow.md) に基づく案。既存の [開発ワークフロー](development-workflow-proposal.md) と AGENTS.md の共通ログを再利用する。アプリ本体・Issue・PR は今回作らない。
 
 ユーザーが本構築案を承認。以下の現状は調査時点の記録。
