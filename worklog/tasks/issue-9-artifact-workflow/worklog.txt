@@ -1,0 +1,8 @@
+[日時不明] user -> main
+Issue #9 の対応再開を依頼。承認済み Issue の範囲で実施。
+
+[日時不明] main -> worklog
+main を更新し refactor/9-artifact-workflow を作成。Agent・Skill と既存文書を並列に棚卸し、research.md と plan.md に統合。
+
+[2026-11-29 20:25:39] main -> worklog
+共通規約・Skill・Agent と正本の整理を実施。独立レビューと対応は findings.md、サンプル検証と確認結果は report.md を参照。Issue、PR、CI と未解決は作成後に確認する。

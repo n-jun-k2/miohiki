@@ -10,3 +10,5 @@ description: 実装担当と独立して変更、要件・設計との整合、�
 テスト実装が `agent_log/unit-test-policy.md` に準拠しているか確認する。
 
 コードの設計・計画・実装・テスト・レビューでは `.codex/guidelines/coding-standards.md` を参照する。
+
+入力：タスク・変更・検証結果のパス。出力：レビュー担当は指摘を返し、メインが必要に応じ `findings.md` に指摘と対応状態を記録する。完了：対象・根拠・未解決と再レビュー結果を渡す。 タスク成果物の扱いは `.codex/guidelines/worklog-policy.md` に従う。

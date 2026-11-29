@@ -84,7 +84,8 @@ done
 - [ディレクトリ構成](#ディレクトリ構成)：主要なファイルと役割
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
-- [共通の作業ルール](AGENTS.md)：作業方針とエージェント間のログ管理
+- [共通の作業ルール](AGENTS.md)：作業方針
+- [成果物と作業記録の規約](.codex/guidelines/worklog-policy.md)：引継ぎ、並列作業と再開
 - [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
@@ -186,7 +187,7 @@ IO_ENV の検討記録を読み、決定事項と未決事項を報告書にま�
 
 ## 記録と成果物
 
-- `worklog/tasks/issue-{番号}-{要約}/`：Issue の写し、タスクの作業経緯・議論・報告。過去の `worklog/` は保持します。
+- `worklog/tasks/issue-{番号}-{要約}/`：Issue の写しと、必要に応じ調査・計画・レビュー・報告および簡潔な経緯。過去の `worklog/` は保持します。
 - `worklog/reports/`：調査、技術判断、実験結果や進捗の報告書。`data/output/` は実験の生データ・生成物に使います。
 - `agent_log/`：現在の方針、提案、未決事項の索引。
 - `docs/requirements/`：承認済み要件。承認済み設計・判断・実装計画は必要に応じて `docs/architecture/`、`docs/decisions/`、`docs/plans/` に記録します。

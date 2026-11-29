@@ -10,3 +10,5 @@ description: 承認済みタスクの対象範囲を実装する。
 単体テストを作成・変更する場合は `agent_log/unit-test-policy.md` に従う。
 
 コードの設計・計画・実装・テスト・レビューでは `.codex/guidelines/coding-standards.md` を参照する。
+
+入力：タスク・必要な計画のパスと担当範囲。出力：変更ファイル、検証結果と未決事項。完了：担当範囲の変更と必要な検証を引き継ぐ。 タスク成果物の扱いは `.codex/guidelines/worklog-policy.md` に従う。
