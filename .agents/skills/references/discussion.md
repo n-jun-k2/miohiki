@@ -11,4 +11,4 @@
 
 各ラウンドの回答は Agent 名、実施状況、主張、根拠と出典を残す。議論は原則3ラウンドで、最終レビューと最大1回の再検討は別工程。起動できない Agent、未実施のラウンド・レビューは明示し、単一 Agent の役割演技で代替しない。起動や処理が途中で失敗したら利用可能な結果だけを記録し、完了したと偽らない。外部資料は出典を記録し、未検証の性能や新規性を保証しない。
 
-議論ごとに worklog/discussions/<日時>-<議題>/ を作り、agenda.md、round-1.md、round-2.md、round-3.md、conclusion.md、review.md、open-questions.md を親だけが作成・編集する。未実施の工程も理由を記録する。agent_log の現状と索引を更新する。ユーザーが承認した要件は docs/requirements、設計は docs/architecture、調査は docs/research、承認済み判断は docs/decisions に必要に応じて保存し、議論への参照を付ける。既存資料と矛盾する場合は勝手に変更せず論点として扱う。
+Issue に属する議論は該当タスクの `discussions/<日時>-<議題>/`、Issue に属さない例外は `worklog/discussions/<日時>-<議題>/` を作り、agenda.md、round-1.md、round-2.md、round-3.md、conclusion.md、review.md、open-questions.md を親だけが作成・編集する。未実施の工程も理由を記録する。agent_log の現状と索引を更新する。ユーザーが承認した要件は docs/requirements、設計は docs/architecture、調査は docs/research、承認済み判断は docs/decisions に必要に応じて保存し、議論への参照を付ける。既存資料と矛盾する場合は勝手に変更せず論点として扱う。

@@ -23,3 +23,11 @@
 - [Zenoh 移行計画（提案）](zenoh-migration-plan.md)：Query / Queryable による画像共有と検証
 
 - [Zenoh プロファイリング技術選定（提案）](zenoh-profiling-selection.md)：レイテンシ・スループット・CPU の測定
+
+- [IO_ENV のデバイス単位構成（方針変更・設計提案）](../worklog/discussions/20261128-222559-io-env-per-device/conclusion.md)
+
+- [IO_ENV 実装準備と進め方（調査・提案）](../worklog/reports/20261128_IO_ENV実装準備と進め方.md)
+
+- [IO_ENV 初期実装の範囲と検証（履歴・実装取り消し済み）](../worklog/discussions/20261129-003618-io-env-initial-design/conclusion.md)
+
+- [Issue タスクの作業ログ規約](../.codex/guidelines/worklog-policy.md)
