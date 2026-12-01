@@ -4,6 +4,12 @@ services:
       context: .
       dockerfile: docker/io-env/Dockerfile
     init: true
+    environment:
+      VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
+      DISPLAY: ${DISPLAY:-:0}
+    volumes:
+      - ./data:/data:rw
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
 
   service-a:
     build:

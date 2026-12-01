@@ -34,18 +34,34 @@
 
 `data/` は各自が用意する検証データです。
 
+## WSL2 Docker Engineを使った開発
+
+開発は通常のWSL2 UbuntuからDocker Engineを操作し、アプリケーションの実行、依存解決、ロック更新、ビルド、テスト、動作確認はDockerコンテナ内で行います。WSL UbuntuはDocker CLI/Engineの操作だけに使います。WindowsホストやWSL Ubuntuへの開発ツール導入、システム設定変更、一時生成物の残置は行いません。Docker外への変更が必要な場合は事前に承認を得てください。Dockerが利用できない場合はホスト環境へ切り替えず停止します。
+
+Windows上のリポジトリをWSLから使う場合は、WSL内で `/mnt/d/miohiki` のようなマウント先へ移動してComposeを実行します。Composeのビルドと `run --rm` を使い、開発用コンテナは終了時に破棄します。
+
+```bash
+cd /mnt/d/miohiki
+docker compose build io-env
+docker compose run --rm io-env python --version
+```
+
 ## IO_ENV の起動とテスト
 
-Docker Engine と Docker Compose が必要です。リポジトリのルートで次を実行します。IO_ENV は起動確認メッセージを表示して正常終了します。現時点では映像取得や通信は実装していません。
+Docker Engine、Docker Compose、動画ファイル、およびホスト側で接続可能なX Serverが必要です。動画を `data/` 以下に置き、IO_ENVから見えるパスを `VIDEO_PATH` に指定します。既定値は `/data/video.mp4` です。Composeはリポジトリの `data/` を `/data` に読み書き可能でマウントします。
+
+WSL2ではWSLgが提供するX11を使います。ComposeはWSLの `/tmp/.X11-unix` をコンテナにマウントし、`DISPLAY` の既定値を `:0` にします。WSLgが有効な通常のUbuntuではWindows側へX Serverを追加インストールする必要はありません。別のX Serverを使う場合は、コンテナから到達できる表示先を `DISPLAY` に設定してください。
+
+動画を再生するにはリポジトリのルートで実行します。動画のFPSに合わせてフレームを表示し、動画末尾で正常終了します。ウィンドウで `q` を押すと再生を終了します。動画を開けない場合はエラーを出して終了コード1、`VIDEO_PATH` が空の場合は終了コード2で終了します。
 
 ```bash
 docker compose build io-env
-docker compose run --rm io-env
+docker compose run --rm -e VIDEO_PATH=/data/videos/sample.mp4 io-env
 docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m pytest -c /app/pytest.ini /tests/io_env --collect-only -q
 docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m pytest -c /app/pytest.ini /tests/io_env -v
 ```
 
-IO_ENV は Python 3.12 と uv を使用し、`src/io_env/pyproject.toml` と `uv.lock` の開発用依存をコンテナのシステム Python に同期します。pytest の日本語ケース名はルートの `pytest.ini` で表示を設定しています。
+動画の表示を終了するとCaptureとウィンドウを解放します。IO_ENVはPython 3.12とuvを使用し、`src/io_env/pyproject.toml` と `uv.lock` の依存をコンテナのシステムPythonに同期します。pytestの日本語ケース名はルートの `pytest.ini` で表示を設定しています。
 
 ## Zenoh の動作確認
 

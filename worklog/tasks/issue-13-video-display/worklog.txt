@@ -1,0 +1,10 @@
+[2026-11-30 11:19:24 +0900] メイン -> 記録
+ユーザーが分割したタスク定義と Issue 作成を承認。Issue を作成し本文を確認して task.md に保存。今回は作成のみで実装しない。
+[2026-12-01 16:49:58 JST] assistant -> Docker / issue
+WSL2 Ubuntu-26.04のDocker Engine 29.6.1を確認。IO_ENV依存ロックをコンテナ内で更新し、Docker-only規約をAGENTS・開発/検証Skill・単体テスト方針・README・Issue #13へ反映。Docker build成功、pytest 10件成功、WSLgの実動画表示がEOF後終了コード0。Windowsの一時uv配布物とComposeの空ネットワークを削除。
+[2026-12-01 17:00:30 JST] assistant -> Docker / review
+独立レビューWarningをperf_counterで処理時間控除する形で修正。待機計算/処理遅延とエラー出力のテストを追加。IO_ENVを再buildし、pytest 14 passed、日本語IDで14件収集、WSLgの実動画表示もEOF後exit 0。独立再レビューを依頼。
+[2026-12-01 17:04:56 JST] assistant -> Docker / review
+最終独立レビュー指摘をFakeClockで固定し、IO_ENVコンテナでpytest 14件を再収集・再実行して全件成功。report/findingsをレビュー2回の指摘・対応・検証結果に同期。最終独立再レビューを依頼。
+[2026-12-01 17:15:04 JST] assistant -> Docker / review
+最終独立再レビューはCritical/Warningなし。FakeClockによる待機時間テストとpytest 14件成功との整合を確認。空のComposeネットワークを削除し、task/report/findingsを更新。
