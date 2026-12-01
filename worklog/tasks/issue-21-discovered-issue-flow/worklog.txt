@@ -1,0 +1,11 @@
+[2026-12-01 15:02:19 JST] user -> assistant
+範囲外で判明した課題を独立Issue化する手順をflowに追加し、#13作業に適用する指示。
+[2026-12-01 15:02:19 JST] assistant -> issue
+Issue #21（https://github.com/n-jun-k2/miohiki/issues/21）を作成し、本Issue専用の文書変更を開始。
+
+[2026-12-01 15:16:49 JST] assistant -> issue
+3文書を更新。git diff --check 成功。独立レビューWarning 1件を修正し、再レビューでCritical/Warningなし。
+[2026-12-01 15:45:20 JST] assistant -> issue
+Issue #21のConstraints/Done WhenにPR作成、自己レビュー、ユーザーへのレビュー依頼を反映。task.mdをGitHub本文と同期。
+[2026-12-01 15:47:35 JST] assistant -> issue
+PR運用レビュー指摘を反映。Issue本文とtask.mdを同期し、独立再レビューでCritical/Warningなし。
