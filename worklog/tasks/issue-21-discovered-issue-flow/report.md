@@ -15,9 +15,9 @@
 ## PR・自己レビュー
 
 - PR: https://github.com/n-jun-k2/miohiki/pull/22
-- Commit: `eecd7014a7b00247c19aa7692af80599794b6f71`
+- Commit: `d6264882e719644c62f0616e04849a6725d9e1eb`
 - GitHub上の自己確認: base `main`、head `chore/21-discovered-issue-flow`、差分は本Issueの文書9ファイル。mergeable。
-- PR diff check CI: success。
+- PR diff check CI: 初回commit（eecd701）ではsuccess。最新commit（d626488）は確認時点でstatus pending、workflow run未登録。
 - GitHubのレビュー依頼APIはPR作成者本人（`n-jun-k2`）への依頼を拒否（HTTP 422）。PR URLと確認事項をチャットでユーザーに直接伝えてレビューを依頼する。
 - 独立レビュー最終結果: Critical・Warningなし。
 

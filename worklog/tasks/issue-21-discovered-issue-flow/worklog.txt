@@ -10,4 +10,4 @@ Issue #21のConstraints/Done WhenにPR作成、自己レビュー、ユーザー
 [2026-12-01 15:47:35 JST] assistant -> issue
 PR運用レビュー指摘を反映。Issue本文とtask.mdを同期し、独立再レビューでCritical/Warningなし。
 [2026-12-01 16:15:23 JST] assistant -> PR
-PR #22を作成（commit eecd701）。GitHub上の差分・base/head・mergeability・CI成功を自己確認。作成者本人へのGitHubレビュー依頼はAPIが拒否したため、チャットでユーザーに依頼する。
+PR #22を作成（最新commit d626488）。GitHub上の差分・base/head・mergeabilityを確認。初回commitのCIは成功、最新commitのworkflowは確認時点で未登録。作成者本人へのGitHubレビュー依頼はAPIが拒否したため、チャットでユーザーに依頼する。
