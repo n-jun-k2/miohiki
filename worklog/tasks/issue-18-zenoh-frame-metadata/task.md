@@ -18,7 +18,7 @@ REC_ENVが複数のIO_ENVから受け取る描画済みフレームを一意に�
 - Issue #16: IO_ENVの最新フレームをZenohで外部提供する仕様。Query/Queryableの最新1枚共有であり、連続記録ストリームを定めていない。https://github.com/n-jun-k2/miohiki/issues/16
 - Issue #15: IO_ENVの最新フレーム保持。https://github.com/n-jun-k2/miohiki/issues/15
 - [Issue #19: IO_ENVから描画済みフレームをZenohへ連続配信する](https://github.com/n-jun-k2/miohiki/issues/19)：契約を利用する上流Publisher実装。
-- [Issue #20: REC_ENVでZenoh経由の描画済みフレームを記録する](https://github.com/n-jun-k2/miohiki/issues/20)：本契約のPublisher/Consumer間の契約利用先。
+- [Issue #20: REC_ENVでZenoh経由の描画済みフレームを記録する](https://github.com/n-jun-k2/miohiki/issues/20)：本契約を利用するREC_ENV側の実装。
 
 ## Constraints
 

@@ -8,7 +8,7 @@
 
 描画済みIO_ENVフレームをREC_ENVで識別・記録する最小契約を提案した。各フレームを一つのZenoh Sampleにし、JPEGをpayload、UTF-8 JSONをrequired attachmentとして持たせる。安定stream key、送信元/camera/session/sequenceのidentity、source timeのdomain、保存manifestとの対応を設計資料に記載した。
 
-MCMCDA等の既存設計を流用するのではなく、このタスクでは既存のlatest-frame Query/Queryableとは分離した連続記録契約を扱う。Issue #16の固定フレーム共有は変更しない。
+本タスクでは、既存のlatest-frame Query/Queryableとは分離した連続記録契約を扱う。Issue #16の固定フレーム共有は変更しない。
 
 ## 主な設計提案
 
@@ -26,6 +26,8 @@ MCMCDA等の既存設計を流用するのではなく、このタスクでは�
 ## 文献・既存手法の比較
 
 Zenoh attachmentはSampleに付くopaque dataで、JSON schemaはアプリ側契約として定義する必要がある。Zenoh timestampはsource capture timeの代替にしない。RFC 3339はUTC表記を定めるが時計同期を保証せず、UUIDv4はprocess session識別候補として利用できる。
+
+参照した一次資料: [Zenoh Abstractions](https://zenoh.io/docs/manual/abstractions/)、[Zenoh PUT/attachment protocol](https://spec.zenoh.io/spec/1.0.0/data-plane/push.html)、[Zenoh Python API](https://zenoh-python.readthedocs.io/_/downloads/en/latest/pdf/)、[RFC 9562 UUID](https://www.rfc-editor.org/rfc/rfc9562.html)、[RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html)。
 
 配置比較では、JPEG payload + same-Sample attachmentを推奨し、別Sample分割やJSON/base64を不採用とした。attachmentのPython APIは公式文書で確認したが、実際のIO_ENV/REC_ENVコンテナ間round-tripは未検証であり、Issue #19/#20の受入確認とした。round-tripに問題があれば、長さ付きJSON+JPEG単一payload envelopeへ契約を明示改訂する。
 
