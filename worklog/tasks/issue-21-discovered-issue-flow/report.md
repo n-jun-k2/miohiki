@@ -12,6 +12,15 @@
 - 独立レビュー: 2回の指摘を反映し、最終レビューでCritical・Warningなし。
 - 自動テスト: 文書のみの変更のため未実施。
 
+## PR・自己レビュー
+
+- PR: https://github.com/n-jun-k2/miohiki/pull/22
+- Commit: `eecd7014a7b00247c19aa7692af80599794b6f71`
+- GitHub上の自己確認: base `main`、head `chore/21-discovered-issue-flow`、差分は本Issueの文書9ファイル。mergeable。
+- PR diff check CI: success。
+- GitHubのレビュー依頼APIはPR作成者本人（`n-jun-k2`）への依頼を拒否（HTTP 422）。PR URLと確認事項をチャットでユーザーに直接伝えてレビューを依頼する。
+- 独立レビュー最終結果: Critical・Warningなし。
+
 ## 残課題
 
-Issue #21専用ブランチでPR作成、PRの自己レビュー、ユーザーへのレビュー依頼が残る。PR URLとCI結果を追記する。
+ユーザーによるレビューとマージ。
