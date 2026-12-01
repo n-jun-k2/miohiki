@@ -1,28 +1,345 @@
-"""IO_ENV のエントリーポイントを検証する。"""
+"""IO_ENVの動画入力・表示・終了動作を検証する。"""
 
-import subprocess
-import sys
+from __future__ import annotations
+
+import math
 
 import pytest
 
+from io_env import main as io_main
 
-cases = [("正常系：起動メッセージを表示して終了する", "IO_ENV started\n")]
+
+class FakeCapture:
+    """OpenCV Captureのテスト用代替。"""
+
+    def __init__(self, opened: bool, fps: float, frames: list[bytes]) -> None:
+        """FakeCaptureを初期化する。
+
+        Args:
+            opened: Captureが開けたかどうか。
+            fps: 動画のFPS。
+            frames: 順番に返すフレーム。
+
+        Returns:
+            なし。
+        """
+        self.opened = opened
+        self.fps = fps
+        self.frames = frames
+        self.read_index = 0
+        self.released = False
+
+    def isOpened(self) -> bool:
+        """Captureが開いているか返す。
+
+        Args:
+            なし。
+
+        Returns:
+            初期化時に指定されたOpen状態。
+        """
+        return self.opened
+
+    def get(self, property_id: int) -> float:
+        """FPSプロパティを返す。
+
+        Args:
+            property_id: OpenCVのプロパティ番号。
+
+        Returns:
+            動画のFPS。
+        """
+        return self.fps
+
+    def read(self) -> tuple[bool, bytes | None]:
+        """次のフレームを返す。
+
+        Args:
+            なし。
+
+        Returns:
+            フレームがあれば成功状態とフレーム、なければ失敗状態とNone。
+        """
+        if self.read_index >= len(self.frames):
+            return False, None
+
+        frame = self.frames[self.read_index]
+        self.read_index += 1
+        return True, frame
+
+    def release(self) -> None:
+        """Captureを解放したことを記録する。
+
+        Args:
+            なし。
+
+        Returns:
+            なし。
+        """
+        self.released = True
 
 
-@pytest.mark.parametrize("case,expected", cases, ids=[case[0] for case in cases])
-def test_entrypoint(case: str, expected: str) -> None:
-    """モジュール起動の終了状態と出力を確認する。
+class FakeOpenCv:
+    """OpenCV表示APIのテスト用代替。"""
+
+    CAP_PROP_FPS = 5
+
+    def __init__(self, capture: FakeCapture, keys: list[int]) -> None:
+        """FakeOpenCvを初期化する。
+
+        Args:
+            capture: 動画Captureの代替。
+            keys: waitKeyから順に返すキーコード。
+
+        Returns:
+            なし。
+        """
+        self.capture = capture
+        self.keys = keys
+        self.video_paths: list[str] = []
+        self.displayed_frames: list[bytes] = []
+        self.wait_delays: list[int] = []
+        self.windows_destroyed = False
+
+    def VideoCapture(self, video_path: str) -> FakeCapture:
+        """指定パスを記録してFakeCaptureを返す。
+
+        Args:
+            video_path: 動画ファイルのパス。
+
+        Returns:
+            テスト用動画Capture。
+        """
+        self.video_paths.append(video_path)
+        return self.capture
+
+    def imshow(self, window_name: str, frame: bytes) -> None:
+        """表示対象のフレームを記録する。
+
+        Args:
+            window_name: 表示ウィンドウ名。
+            frame: 表示する動画フレーム。
+
+        Returns:
+            なし。
+        """
+        self.displayed_frames.append(frame)
+
+    def waitKey(self, delay_ms: int) -> int:
+        """待機時間を記録し、次のキーコードを返す。
+
+        Args:
+            delay_ms: OpenCVの待機時間。
+
+        Returns:
+            次のキーコード。入力がなければ-1。
+        """
+        self.wait_delays.append(delay_ms)
+        if not self.keys:
+            return -1
+
+        return self.keys.pop(0)
+
+    def destroyAllWindows(self) -> None:
+        """ウィンドウを破棄したことを記録する。
+
+        Args:
+            なし。
+
+        Returns:
+            なし。
+        """
+        self.windows_destroyed = True
+
+
+class FakeClock:
+    """単調時計のテスト用代替。"""
+
+    def __init__(self, timestamps: list[float]) -> None:
+        """FakeClockを初期化する。
+
+        Args:
+            timestamps: 順番に返す時刻。
+
+        Returns:
+            なし。
+        """
+        self.timestamps = timestamps
+
+    def __call__(self) -> float:
+        """次の時刻を返す。
+
+        Args:
+            なし。
+
+        Returns:
+            次に設定された時刻。
+        """
+        return self.timestamps.pop(0)
+
+
+cases = [
+    ("正常系：動画末尾まで表示する", True, [b"frame-1", b"frame-2"], [], None, 2),
+    ("正常系：qキーで終了する", True, [b"frame-1", b"frame-2"], [ord("q")], None, 1),
+    ("異常系：動画を開けない", False, [], [], "動画を開けません: video.mp4", 0),
+]
+
+
+@pytest.mark.parametrize("case,opened,frames,keys,error,display_count", cases, ids=[case[0] for case in cases])
+def test_run_video(
+    case: str,
+    opened: bool,
+    frames: list[bytes],
+    keys: list[int],
+    error: str | None,
+    display_count: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """EOF、終了キー、動画を開けない場合の表示と解放を確認する。
 
     Args:
         case: テストケース名。
-        expected: 期待する標準出力。
+        opened: Captureが開けるかどうか。
+        frames: テスト動画のフレーム。
+        keys: waitKeyへ渡すキーコード。
+        error: 期待するエラーメッセージ。正常系ではNone。
+        display_count: 表示を期待するフレーム数。
+        monkeypatch: OpenCV依存を置き換えるpytest fixture。
 
     Returns:
         なし。
     """
-    result = subprocess.run(
-        [sys.executable, "-m", "io_env.main"], capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, case
-    assert result.stdout == expected, case
-    assert result.stderr == "", case
+    capture = FakeCapture(opened=opened, fps=25.0, frames=frames)
+    fake_cv2 = FakeOpenCv(capture=capture, keys=keys)
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    timestamps: list[float] = []
+    for frame_index in range(display_count):
+        timestamp = frame_index * 0.1
+        timestamps.extend([timestamp, timestamp])
+    timestamps.append(display_count * 0.1)
+    monkeypatch.setattr(io_main.time, "perf_counter", FakeClock(timestamps))
+
+    if error is None:
+        io_main.run_video("video.mp4")
+    else:
+        with pytest.raises(OSError, match=error):
+            io_main.run_video("video.mp4")
+
+    assert fake_cv2.video_paths == ["video.mp4"], case
+    assert len(fake_cv2.displayed_frames) == display_count, case
+    assert fake_cv2.wait_delays == [40] * display_count, case
+    assert capture.released, case
+    assert fake_cv2.windows_destroyed, case
+
+
+fps_cases = [
+    ("正常系：25 FPS", 25.0, 40),
+    ("境界：30 FPS", 30.0, 33),
+    ("異常系：FPSが0", 0.0, 33),
+    ("異常系：FPSがNaN", math.nan, 33),
+]
+
+
+@pytest.mark.parametrize("case,fps,expected_delay_ms", fps_cases, ids=[case[0] for case in fps_cases])
+def test_get_frame_delay_ms(case: str, fps: float, expected_delay_ms: int) -> None:
+    """有効・無効なFPSから表示待機時間を計算する。
+
+    Args:
+        case: テストケース名。
+        fps: 入力FPS。
+        expected_delay_ms: 期待する待機時間（ミリ秒）。
+
+    Returns:
+        なし。
+    """
+    assert io_main.get_frame_delay_ms(fps) == expected_delay_ms, case
+
+
+frame_delay_cases = [
+    ("正常系：処理時間を差し引く", 40, 15.0, 25),
+    ("境界：処理時間と間隔が同じ", 40, 40.0, 1),
+    ("境界：処理が間隔を超える", 40, 50.0, 1),
+]
+
+
+@pytest.mark.parametrize(
+    "case,frame_delay_ms,elapsed_ms,expected_delay_ms",
+    frame_delay_cases,
+    ids=[case[0] for case in frame_delay_cases],
+)
+def test_get_remaining_frame_delay_ms(
+    case: str, frame_delay_ms: int, elapsed_ms: float, expected_delay_ms: int
+) -> None:
+    """処理時間を差し引いた表示待機時間を確認する。
+
+    Args:
+        case: テストケース名。
+        frame_delay_ms: 目標フレーム間隔（ミリ秒）。
+        elapsed_ms: フレームの読み込み・表示にかかった時間。
+        expected_delay_ms: 期待する残り待機時間。
+
+    Returns:
+        なし。
+    """
+    assert io_main.get_remaining_frame_delay_ms(frame_delay_ms, elapsed_ms) == expected_delay_ms, case
+
+
+def test_display_frames_subtracts_processing_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """フレーム表示後の待機から処理時間を差し引く。
+
+    Args:
+        monkeypatch: OpenCVと単調時計を置き換えるpytest fixture。
+
+    Returns:
+        なし。
+    """
+    capture = FakeCapture(opened=True, fps=25.0, frames=[b"frame-1"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.2]))
+
+    io_main.display_frames(capture, frame_delay_ms=40)
+
+    assert fake_cv2.wait_delays == [25]
+    assert fake_cv2.displayed_frames == [b"frame-1"]
+
+
+main_cases = [
+    ("正常系：環境変数の動画を表示", "video.mp4", True, 0),
+    ("異常系：動画パス未指定", "", True, 2),
+    ("異常系：動画を開けない", "video.mp4", False, 1),
+]
+
+
+@pytest.mark.parametrize("case,video_path,opened,expected_exit_code", main_cases, ids=[case[0] for case in main_cases])
+def test_main_exit_code(
+    case: str,
+    video_path: str,
+    opened: bool,
+    expected_exit_code: int,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """環境変数の指定に応じたエントリーポイントの終了コードを確認する。
+
+    Args:
+        case: テストケース名。
+        video_path: 環境変数に設定する動画パス。
+        opened: Captureが開けるかどうか。
+        expected_exit_code: 期待する終了コード。
+        monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
+        caplog: エラー出力を確認するpytest fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv("VIDEO_PATH", video_path)
+    capture = FakeCapture(opened=opened, fps=25.0, frames=[b"frame-1"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+
+    assert io_main.main() == expected_exit_code, case
+    if expected_exit_code == 1:
+        assert "動画を開けません" in caplog.text, case
+    if expected_exit_code == 2:
+        assert "VIDEO_PATHを指定してください" in caplog.text, case
