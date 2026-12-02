@@ -12,3 +12,6 @@ Issue #30 を作成。Goal・Context Pointers・Constraints・Done When は `tas
 
 [2026-12-02 11:37:25] assistant -> review
 独立レビューと再レビューを完了。初回Warning 3件とInfo 1件を対応し、最終Critical/Warningなし。詳細は `findings.md`。
+
+[2026-12-02 11:46:22] assistant -> PR
+PR #31 を作成（base `main`、head `chore/30-task-batch-flow`）。PR情報・差分・CIは各操作の独立ALLOW後に確認。初回head `f41ce62` のCIはsuccess、mergeable。PR作成後の記録更新コミット後に最終headで再確認する。

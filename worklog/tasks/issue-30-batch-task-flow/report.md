@@ -20,6 +20,8 @@ Issue #30はユーザーの明示的な起票指示で作成した。作成時�
 
 ## PR・残作業
 
-- PR: 未作成。
-- 次: 独立確認後にPR作成payloadを確定し、commit/push/PR、PR差分・CIの独立確認と自己レビューを行う。
+- PR: https://github.com/n-jun-k2/miohiki/pull/31（base `main`、head `chore/30-task-batch-flow`）。
+- 初回head `f41ce62cfb62c5e7e7c90884b34b4b58820e4fed` のPR後確認: 22ファイル、base SHA `d98542f2d96be05a8e8324b7962d26686fd239dc`、mergeable。PR-triggered `PR diff check` はsuccess。
+- PR作成時に、当初計画した記録・レビュー指摘のコミットが追加で必要になったため、更新後のhead/CIは再度確認する。
+- 次: 更新後headのPR差分・CIを独立確認し、PR本文とローカルIssue記録が整合することを自己レビューする。マージは行わない。
 - Issue #26はOpenのままだが関連Skillは最新mainに存在する。Issue #26のクローズは本Issueの範囲外。
