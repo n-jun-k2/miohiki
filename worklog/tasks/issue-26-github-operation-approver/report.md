@@ -21,5 +21,7 @@
 ## 未完了・境界
 
 - Issue本文のDone When同期・クローズは行っていない。初期スコープはIssue/PR作成とGET読み取りで、Issue編集・クローズは対象外。
-- ブランチpushとPR作成は、この確認エージェントの対象外操作として扱い、明示された実装依頼とGitワークフローに基づいて進める。
-- PR URL、CI、最終レビュー依頼は作成後に追記する。
+- ブランチpushは確認エージェントの対象外操作として、明示された実装依頼とGitワークフローに基づき実施。
+- PR #29を作成: https://github.com/n-jun-k2/miohiki/pull/29 （base `main`、head `chore/26-github-operation-approver`、commit `1e33bec358954dd35c67e27bde2b124037537309`）。タイトル・本文は日本語。状態はopen、mergeable clean。
+- PR作成後の読み取り確認で、タイトル・本文・base/head・変更ファイルを自己確認。GitHub Actions `diff-check` はsuccess（run `46787196086`、job `143140102437`）。
+- Issue本文のDone When同期は対象外のまま。PRはIssueを自動クローズしない `Refs #26` とし、人間のレビュー・マージ待ち。
