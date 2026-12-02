@@ -10,7 +10,7 @@ GitHub Flow を基本とし、最新のデフォルトブランチから `{type}
 
 手順を踏まずに変更してしまった場合は、所有者と退避・移動対象を確認し、ステージ済み・未追跡を含む必要な変更を識別可能な名前の `git stash push --include-untracked` などで退避する。無関係な変更や既存 stash を巻き込まず、対象を切り分けられない場合は作業を止めて確認する。退避内容・元ブランチ・stash の識別子を確認した後に main へ切り替え、`git pull --ff-only` して新しい作業ブランチを作る。そのブランチに対象の stash を `git stash apply --index <識別子>` で復元し、差分・未追跡・ステージ状態を確認する。復元できない場合は stash を残し、競合を記録して対応する。確認前に `pop`・`drop`・`clear` を使わず、無関係な stash を変更しない。退避・復元が難しい変更（無視ファイル等）は破棄せず、対応を確認する。
 
-承認と停止は `.codex/guidelines/approval-policy.md` に従い、承認範囲のブランチ、実装、検証、独立レビュー、commit、push、PR 作成まで連続して進める。リモート設定変更や第三者への通知はタスク承認に自動的には含まれない。
+承認と停止は `.codex/guidelines/approval.md` に従い、承認範囲のブランチ、実装、検証、独立レビュー、commit、push、PR 作成まで連続して進める。リモート設定変更や第三者への通知はタスク承認に自動的には含まれない。リポジトリ内の変更とDocker依存の実行・検証、ホストOS設定の変更は影響先に応じて分ける。
 
 コミットは `<type>(<scope>): <description>` を基本とし、type は feat、fix、refactor、test、docs、chore、perf、ci、build。対象ファイルを個別に確認して登録し、意図しない差分・生成物・機密を除き、`git diff --check` と必要なテスト、承認済み計画との整合を確認する。
 
