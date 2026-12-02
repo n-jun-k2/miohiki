@@ -7,6 +7,7 @@
 - `$flow-requirements` に自然文や既存 Markdown のパスを渡して要件を整理する。
 - `$flow-discussion` に議題や既存 Markdown のパスを渡して複数の専門家と議論する。
 - `$flow-design` に承認済み要件やその Markdown のパスを渡して設計する。
+- `$flow-task-batch` は複数タスク候補の並行調査・統合・一括承認・Issue作成と再開を扱う。単一タスクの定義と作成には `$create-task` を使う。
 - `$create-task` で4項目のタスクを定義し Issue を作成・再利用する。`$flow-development` で Issue の承認範囲に応じ調査・設計・実装・検証・レビューを進める。`$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` は各工程を単独で扱う。
 - `$wf-issue`、`$wf-branch`、`$wf-pr` は Git・GitHub の各工程を扱う。共通ルールは `.codex/guidelines/git-workflow.md` を参照する。
 - `$wf-report` に調査・議論・評価・進捗の資料を渡して報告書を作成する。必要に応じ `project_secretary` に報告書の編集範囲を指定する。

@@ -109,12 +109,13 @@ done
 - [現在の要件と検討事項](agent_log/requirements.md)：合意済み方針、提案、未決事項
 - [検討記録の一覧](agent_log/README.md)：要件・設計・開発運用に関する文書
 - [マルチエージェントの使い方](agent_log/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
+- [複数タスクの一括Issue化](worklog/batches/README.md)：候補、承認、再開の記録形式
 
 要件の整理と検討環境については [agent_log](agent_log/README.md) を参照してください。
 
 開発作業での Agent の役割と委譲方法は [開発段階の方針](agent_log/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
 
-タスク定義・Issue 作成は `$create-task`、Issue を起点とする開発全体は `$flow-development`、各工程は `$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` を利用できます。設計には既存の `$flow-design` を使います。Skill の発見は実行環境に依存し、追加後は新しい Codex セッションが必要な場合があります。
+タスク定義・Issue 作成は、単一タスクなら `$create-task`、複数候補の洗い出し・一括承認・Issue化なら `$flow-task-batch` を利用します。Issue を起点とする開発全体は `$flow-development`、各工程は `$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` を利用できます。設計には既存の `$flow-design` を使います。Skill の発見は実行環境に依存し、追加後は新しい Codex セッションが必要な場合があります。
 
 Issue、ブランチ、PR の手順は `$wf-issue`、`$wf-branch`、`$wf-pr` を利用し、Git 操作の詳細は [Git ワークフロー](.codex/guidelines/git-workflow.md) を参照してください。PR 作成前の独立レビューに加え、作成後に差分・本文・CI などを自己レビューします。PR の最終承認とマージは人間が行います。
 

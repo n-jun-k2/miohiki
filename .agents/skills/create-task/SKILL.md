@@ -5,6 +5,8 @@ description: 自然文の依頼をタスクに整理し、既存 Issue の再利
 
 ユーザーの依頼と既存承認を確認し、タスク化に必要な最小限の関連要件・設計・実装・決定・Issue・PR を調べる。既存 Issue が適切なら重複作成せず再利用する。追加の本格的な調査・設計・実装はタスク定義後に行う。
 
+複数の独立したタスク候補を洗い出して一括承認・Issue化する依頼は [flow-task-batch](../flow-task-batch/SKILL.md) に引き継ぐ。単一タスクの作成と、開発中に見つかった範囲外課題の個別タスク化には、以下の既存手順を使う。単純な依頼にバッチ成果物を強制しない。
+
 1. [task-template.md](task-template.md) を唯一のテンプレートとして、タイトルと Goal・Context Pointers・Constraints・Done When を整理する。参照先は実在するパス・URL・節等と目的を記載し、Done When は第三者が検証できるチェックリストとする。対象外、制約、未決事項、承認が必要な操作も明記する。
 2. 必要に応じ `research`、`design`、`feature`、`fix`、`experiment`、`refactor`、`test`、`docs`、`chore` に分類する。既存ラベルを確認し必要なものを提案する。ラベルを勝手に作成しない。
 3. 承認と停止は `.codex/guidelines/approval.md` に従う。明確な4項目と Issue 作成・実行の指示、変更のない承認済み Issue では再承認を求めない。不明点が範囲・完了条件に影響する場合は確認する。タスク作成のみの依頼と実行までの依頼を区別する。
