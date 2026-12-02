@@ -22,7 +22,7 @@
 
 ## タスクと作業ログ
 
-- 原則として GitHub Issue を起点に作業する。タスクの定義・Issue 作成は `create-task` を使用し、Goal、Context Pointers、Constraints、Done When の4項目で構成する。
+- 原則として GitHub Issue を起点に作業する。単一タスクの定義・Issue 作成は `create-task`、複数タスク候補の洗い出し・一括承認・Issue化は `flow-task-batch` を使用し、いずれも Goal、Context Pointers、Constraints、Done When の4項目で構成する。
 - Issue を入力として `flow-development` を実行し、検証結果に基づき Done When で完了を判定する。未決事項に直接依存しない作業は承認範囲内で継続する。
 - 作業中に現在のIssueの範囲外の課題が判明した場合、元Issueの目的・完了条件を無断で広げず、create-task で重複を確認して別Issue案にする。Issue作成が現在の承認範囲または継続中の明示的なユーザー指示に含まれる場合は起票し、それ以外は案と依存関係を記録して承認を得る。依存・関連と元タスクへの影響を記録し、新Issueの実装はそのIssueへの承認後に行う。
 - 各タスクは承認範囲でPRを作成し、自己レビュー後にユーザーへレビューを依頼する。重大問題があり通常PRを出せない場合、安全ならドラフトPRを作成し、安全でない場合は理由と再開条件を記録する。PRの最終レビュー・マージは人間が行い、AIはマージしない。
