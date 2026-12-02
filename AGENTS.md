@@ -13,12 +13,12 @@
 - 変更に適したテストや動作確認を実施し、実施できなかった場合はその旨を報告する。
 - 単体テストは `agent_log/unit-test-policy.md` の pytest・ケース定義・各サービスでの実行方針に従う。
 - コードの設計・計画・実装・テスト・レビュー前に `.codex/guidelines/coding-standards.md` を読み、適用する。
-- ソース編集、依存解決・ロック更新、ビルド、テスト、動作確認はWSL2上のDocker Engineで起動するコンテナ内で行う。WSL UbuntuはDocker CLI/Engineの操作だけに使い、WindowsホストやWSL環境へ開発ツールをインストールしたり、システム設定を変更したり、一時生成物を残したりしない。Docker外への変更が必要な場合は事前にユーザー承認を得る。Dockerが使えない場合はホスト環境に切り替えず停止する。
+- リポジトリ内の編集とGit操作はプロジェクトディレクトリで行う。コンテナ内のビルド・実行・依存解決・テストはWSL2経由でDocker Engineを使う。ホストOSへの開発ツール導入やシステム設定変更はプロジェクト内変更と区別し、承認条件は `.codex/guidelines/approval.md` に従う。Docker/WSLが使えない場合はコンテナ依存の作業だけを止め、独立した調査・編集・Git操作を続ける。
 - 会話やドキュメントは、特段の指定がなければ日本語で記述する。
 - Git・GitHub 操作は `.codex/guidelines/git-workflow.md` の共通ルールに従う。
 - 権限・認証・環境等で操作が失敗した場合は、停止箇所と状況に合う手動 CLI・確認方法・再開点を案内する。詳細は Git ワークフローを参照する。
 
-承認と停止条件の正本は `.codex/guidelines/approval-policy.md` とする。
+承認と停止条件の正本は `.codex/guidelines/approval.md` とする。
 
 ## タスクと作業ログ
 

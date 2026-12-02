@@ -1,0 +1,23 @@
+[2026-12-02 09:27:22] assistant -> git
+分離worktree上のmainを origin/main の 1bc7325 まで fast-forward した。
+
+[2026-12-02 09:27:29] assistant -> git
+Issue #27用に docs/27-approval-flow ブランチを作成した。元worktreeの未追跡記録は移動・退避せず保全した。
+
+[2026-12-02 09:34:25] assistant -> GitHub
+ユーザーの指摘を受け、Issue #27の環境条件を、リポジトリ内変更/Git操作、Docker依存の実行・検証、ホストOS変更の3分類に更新した。
+
+[2026-12-02 09:42:53] assistant -> GitHub
+Issue #27のContext Pointersを、旧承認ポリシーから新正本 `.codex/guidelines/approval.md` への移行として同期した。
+
+[2026-12-02 09:44:16] assistant -> GitHub
+実装・整合確認・独立レビューを根拠に、Issue #27のDone Whenを達成した項目について更新し、ローカルtask.mdを同期した。
+
+[2026-12-02 09:37:16] assistant -> worktree
+承認ポリシーを approval.md に集約し、AGENTS.mdと関連Skill・運用文書の現行参照を更新した。Docker利用不可時はコンテナ依存作業のみを停止する記述に整理した。
+
+[2026-12-02 09:39:11] assistant -> worklog
+Issue #27のtask.mdとplan.mdを作成・同期した。原因分析では、作業対象の異なる編集・Docker実行・ホストOS変更が一括規定されていたため、文書編集とGit操作までWSL/Docker必須として誤認した点を特定した。
+
+[2026-12-02 09:39:55] assistant -> worklog
+初回の独立レビューでCriticalなし。worklog時刻が実作業より後というWarningを受け、Git reflog、GitHub更新時刻、ファイル更新時刻に基づき時刻を修正する。

@@ -7,7 +7,7 @@ description: 自然文の依頼をタスクに整理し、既存 Issue の再利
 
 1. [task-template.md](task-template.md) を唯一のテンプレートとして、タイトルと Goal・Context Pointers・Constraints・Done When を整理する。参照先は実在するパス・URL・節等と目的を記載し、Done When は第三者が検証できるチェックリストとする。対象外、制約、未決事項、承認が必要な操作も明記する。
 2. 必要に応じ `research`、`design`、`feature`、`fix`、`experiment`、`refactor`、`test`、`docs`、`chore` に分類する。既存ラベルを確認し必要なものを提案する。ラベルを勝手に作成しない。
-3. 承認と停止は `.codex/guidelines/approval-policy.md` に従う。明確な4項目と Issue 作成・実行の指示、変更のない承認済み Issue では再承認を求めない。不明点が範囲・完了条件に影響する場合は確認する。タスク作成のみの依頼と実行までの依頼を区別する。
+3. 承認と停止は `.codex/guidelines/approval.md` に従う。明確な4項目と Issue 作成・実行の指示、変更のない承認済み Issue では再承認を求めない。不明点が範囲・完了条件に影響する場合は確認する。タスク作成のみの依頼と実行までの依頼を区別する。
 4. 4項目が明確で Issue 作成・実行の指示がある場合、その指示をタスク承認として扱う。変更のない承認済み Issue も再承認を求めない。それ以外で承認が必要な場合は定義を提示し承認を得る。承認後に GitHub CLI または利用可能な GitHub 連携で Issue を作成し、番号と URL を取得する。既存 Issue も本文・対象・承認状態を確認する。Issue はタスクの正本とし、Git 規約と `.codex/guidelines/worklog-policy.md` に従いタスクディレクトリと `task.md`、`worklog.txt` を作成し、Issue の写しを保存する。発行前の記録を引き継ぐ。
 5. 認証・権限・通信の失敗時は作成したことにせず、案と経緯を worklog 規約に従い保存し、手動確認方法と再開点を報告する。Issue の登録または再利用に成功し、実行依頼がある場合のみ `flow-development` に引き継ぐ。作成のみの依頼ではここまでとする。
 

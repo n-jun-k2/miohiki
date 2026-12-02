@@ -16,6 +16,6 @@
 
 メインは実装・テスト・検証の結果と未実施を各工程の終了時に `report.md` または `worklog.txt` に要約し、詳細がある場合は保存先を参照する。後続にはパスと参照目的を渡す。
 
-再開時は Issue と承認状態、`task.md`、必要な `plan.md`・`findings.md`・`report.md`、Git のブランチ・差分・コミット・PR・CI と対象成果物の実在を照合する。記録上の完了を成果物や検証結果で裏付け、未完了の依存関係から次の工程を決める。矛盾や不明点は推測で完了扱いせず、必要箇所だけ調べる。承認と停止は `.codex/guidelines/approval-policy.md`、Git 操作は `.codex/guidelines/git-workflow.md` に従う。
+再開時は Issue と承認状態、`task.md`、必要な `plan.md`・`findings.md`・`report.md`、Git のブランチ・差分・コミット・PR・CI と対象成果物の実在を照合する。記録上の完了を成果物や検証結果で裏付け、未完了の依存関係から次の工程を決める。矛盾や不明点は推測で完了扱いせず、必要箇所だけ調べる。承認と停止は `.codex/guidelines/approval.md`、Git 操作は `.codex/guidelines/git-workflow.md` に従う。
 
 Issue 作成前の案と経緯は必要に応じ `worklog/tasks/pending-{YYYYMMDD_HHMMSS}-{要約}/` に保存し、取得後に内容を失わず引き継ぎ元の扱いを記す。認証・権限・通信等で Issue を利用できない場合は番号を捏造せず pending に保存して状況と再開点を報告する。Issue の例外はユーザーが明示した場合、作成前の必要な調査、または操作不能時に限る。Issue に属さない議論は `worklog/discussions/`、その他の例外記録は既存規約に従い一意な名前で保存する。
