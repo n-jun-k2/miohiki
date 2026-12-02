@@ -29,4 +29,8 @@
 - Issue: https://github.com/n-jun-k2/miohiki/issues/27
 - Branch: `docs/27-approval-flow`
 - Base: `main` at `1bc7325`
-- PR: 作成後に追記する。
+- PR: https://github.com/n-jun-k2/miohiki/pull/28
+- Commit: `a190297501174f9081f75712dc204567e81214ac`
+- GitHub上の自己レビュー：base `main`、head `docs/27-approval-flow`、22ファイルの差分を確認。PRはopen・mergeable。
+- CI：実装コミット `a190297` のGitHub Actions `PR diff check` が成功（run `46781712258`、job `diff-check`）。
+- 残作業：人間によるレビューとマージ。
