@@ -1,3 +1,12 @@
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 3
+
+[features]
+plugins = true
+
+[plugins."superpowers@miohiki-local"]
+enabled = true
+
+[plugins."research-agent-skills@miohiki-local"]
+enabled = true

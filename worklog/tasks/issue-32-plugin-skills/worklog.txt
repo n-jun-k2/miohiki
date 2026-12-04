@@ -1,0 +1,13 @@
+[2026-12-04 13:59:58] main -> worklog
+Issue #32 を作成し、origin/main 65b4376 から research/32-plugin-skills-reorganization の専用 worktree を作成。既存の未コミット変更は保全。調査・計画のみ承認済み、移行は別途一括承認待ち。
+GitHub の検索・Issue 作成は、専用 worktree の最新 main にある wf-github-operation-approval の事前独立確認を読了する前に実行した。事後承認として扱わず、以後の対象操作は事前確認を行う。
+[2026-12-04 21:25:36] user -> local
+PowerShellのサンドボックス外承認付き実行経路からWSL/Dockerを起動する運用をAGENTS.mdへ追記。通常サンドボックスのWsl/E_ACCESSDENIEDをWSL停止と誤判定しない確認手順を明記。
+[2026-12-04 22:10:00] user -> local
+ユーザーの『先にプラグインを入れて』により、当初移行計画の一括承認待ち制約を明示的に変更し、候補の citation-verification をプロジェクト内の単一Skillとして追加。v1.2.0 / a74b0db、MIT LICENSEとthird-party noticesを同梱。公開メタデータのみ・手動・ネットワーク許可後・--annotate禁止を案内へ追加。Python 3.12 Docker構文確認と--help成功、外部API未照会、sha256=48db190af054823a79dfda06fc6ec22ab3b8c4261ac9c0e67591c15f5dfb2252.
+[2026-12-04 22:35:00] user -> local
+SuperpowersとResearch Agent Skillsをrepo-local Marketplace miohiki-localへ登録（Superpowers v7.0.2、Research Agent Skills v1.2.0）し、両方をINSTALLED_BY_DEFAULTおよび.codex/config.tomlでplugins=true/enabled=trueに設定。AGENTS.mdに既存承認・Git・worklog等優先と選択Skill利用を追記。Research Agent Skillsのcitation-verification手動コピーは二重読込回避のため削除。Codexアプリ側のMarketplace refresh/実キャッシュ導入はアプリ再起動後の確認が必要。
+[2026-12-04 22:40:00] user -> local
+SuperpowersとResearch Agent Skillsをrepository-local .agents/plugins/marketplace.jsonにバージョン固定で登録し、.codex/config.tomlのplugins featureと各enabled=trueを設定。Marketplace policyはINSTALLED_BY_DEFAULT。JSON/TOMLの解析検証成功。アプリ再起動後にMarketplace refreshと実インストール状態を確認する必要あり。個人キャッシュ保存先はCodexのuser cacheだが、可用性とenabled設定はこのrepositoryに限定。
+[2026-12-04 22:50:00] critical_reviewer -> main
+独立レビューでCriticalなし。Research Agent Skills全283 Skillが同梱されること、Plugin cacheはユーザー領域でrepo設定はtrusted projectに適用されること、初期plan/reportが最終構成と不整合なWarningを確認。AGENTS/README/plan/report/task mirror/findingsを更新し、実キャッシュ取得はCodex再起動後の未検証事項とした。
