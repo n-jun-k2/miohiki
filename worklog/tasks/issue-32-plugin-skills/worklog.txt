@@ -11,3 +11,5 @@ SuperpowersとResearch Agent Skillsをrepo-local Marketplace miohiki-localへ登
 SuperpowersとResearch Agent Skillsをrepository-local .agents/plugins/marketplace.jsonにバージョン固定で登録し、.codex/config.tomlのplugins featureと各enabled=trueを設定。Marketplace policyはINSTALLED_BY_DEFAULT。JSON/TOMLの解析検証成功。アプリ再起動後にMarketplace refreshと実インストール状態を確認する必要あり。個人キャッシュ保存先はCodexのuser cacheだが、可用性とenabled設定はこのrepositoryに限定。
 [2026-12-04 22:50:00] critical_reviewer -> main
 独立レビューでCriticalなし。Research Agent Skills全283 Skillが同梱されること、Plugin cacheはユーザー領域でrepo設定はtrusted projectに適用されること、初期plan/reportが最終構成と不整合なWarningを確認。AGENTS/README/plan/report/task mirror/findingsを更新し、実キャッシュ取得はCodex再起動後の未検証事項とした。
+[2026-12-04 23:00:00] assistant -> GitHub
+PR #33 https://github.com/n-jun-k2/miohiki/pull/33 を作成・更新。head=15715b7623e4d5018182d4d53095a6fdf5cd4575、state=open、mergeable=true。独立レビューCriticalなし、Warning対応済み。GitHub Actions PR diff check (run 47344277911) success。最終レビュー・マージはユーザー対応。Codexアプリ再起動後のMarketplace refresh/実Plugin cache/Skill loadは未確認。
