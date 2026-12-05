@@ -3,4 +3,4 @@ Issue #34 を作成。Issue #32 / PR #33 のマージ（merge commit 14e1607）�
 
 [2026-12-05] 最終独立レビュー: Critical なし、ブロッキング指摘なし。Warning の標準 git diff --check と CRLF については、git -c core.whitespace=cr-at-eol diff --check を正式検証として実行し出力なし。リンク走査も壊れ 0 件。
 
-[2026-12-05] PR #35 を作成（初回 commit 8caa238）。初回 head の PR diff check は成功。PR自己レビューで追加の参照・URL誤記を修正し、独立再レビューでは Critical/Warning なし。追加修正 commit 後の CI を再確認する。
+[2026-12-05] PR #35 を作成（初回 commit 8caa238）。初回 head の PR diff check run #31 成功。PR自己レビューで追加の参照・URL誤記を修正し、独立再レビューでは Critical/Warning なし。修正後の commit 3cb8802 も PR diff check run #32 成功。
