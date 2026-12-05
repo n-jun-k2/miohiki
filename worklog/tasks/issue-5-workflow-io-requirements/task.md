@@ -12,7 +12,7 @@ Issue を起点に作業を追跡できる開発ワークフローを整え、IO
 - `AGENTS.md`：共通ルール
 - `.agents/skills/`：既存 Skill と新しいタスク定義
 - `.codex/guidelines/git-workflow.md`：Git・PR 規約
-- `agent_log/requirements.md`：IO_ENV の現行方針
+- `docs/requirements/mot-project-overview.md`：IO_ENV の現行方針
 - `worklog/discussions/`：これまでの要件・設計検討
 
 ## Constraints

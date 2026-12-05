@@ -1,6 +1,6 @@
 # TAM の組み込み検討
 
-ユーザーは当初、論文 [3D zebrafish tracking with topology association](https://doi.org/10.1049/ipr2.12694) の TAM の組み込みを希望。その後、2026-11-25 に、まず SOT と Detection の対応付けの問題を確認して評価候補を絞る方針を承認した。TAM は評価候補として残し、初期構成への組み込みは確定しない。詳細は [承認済み方針](../docs/requirements/sot-detection-evaluation.md)。
+ユーザーは当初、論文 [3D zebrafish tracking with topology association](https://doi.org/10.1049/ipr2.12694) の TAM の組み込みを希望。その後、2026-11-25 に、まず SOT と Detection の対応付けの問題を確認して評価候補を絞る方針を承認した。TAM は評価候補として残し、初期構成への組み込みは確定しない。詳細は [承認済み方針](../../../docs/requirements/sot-detection-evaluation.md)。
 
 論文では隣接時刻の対象の点群から候補を一つずつ除外し、残りの集合の Hausdorff 距離と方向類似度に基づく行列を算出し、割当を行う。対象数が比較的安定し、頻繁に画面を出入りしない場合が適用条件とされる。2D の実験もある。3D 再構成の多視点再対応付けは TAM 本体とは別工程。
 

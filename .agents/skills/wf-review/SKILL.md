@@ -7,7 +7,7 @@ description: 実装担当と独立して変更、要件・設計との整合、�
 
 指摘を Critical、Warning、Info に分類し、具体的な場所・根拠・影響を返す。レビュー担当はコードを変更しない。指摘への対応後は再検証・再レビューし、修正とレビューの反復は原則2回までとする。未解決の重大問題と未検証を報告する。
 
-テスト実装が `agent_log/unit-test-policy.md` に準拠しているか確認する。
+テスト実装が `.codex/guidelines/unit-test-policy.md` に準拠しているか確認する。
 
 コードの設計・計画・実装・テスト・レビューでは `.codex/guidelines/coding-standards.md` を参照する。
 

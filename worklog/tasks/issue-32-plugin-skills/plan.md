@@ -12,7 +12,7 @@
 
 Research Agent Skillsはv1.2.0の283 Skillを含む。全てが候補としてロードされ得るため、要求に合う個別Skillだけ選び、そのライセンス、依存、通信先、書込み動作を確認する。導入が個別利用の承認を意味しない。citation-verificationを別途vendoringしたコピーは重複回避のため削除済み。
 
-Superpowersはbrainstorming/plan/TDD/review等が既存wf系と部分的に重なる。既存のIssue範囲、approval.md、Git/worklog/test/Docker規則を優先し、必要な補助手順のみ使う。上流の必須挙動が衝突する場合はプロジェクト規則を守り、使用を止めて記録する。
+Superpowersはbrainstorming/plan/TDD/review等が既存wf系と部分的に重なる。既存のIssue範囲、approval.md、Git../../test/Docker規則を優先し、必要な補助手順のみ使う。上流の必須挙動が衝突する場合はプロジェクト規則を守り、使用を止めて記録する。
 
 ## 完了条件・確認
 

@@ -40,6 +40,6 @@ pyverbs は [rdma-core の Python API](https://github.com/linux-rdma/rdma-core/b
 
 ## 参照
 
-- [検証方針](../docs/rdma-pull-validation-policy.md)
-- [専門 Agent の議論](../worklog/discussions/20261128-200933-rdma-technology-review/conclusion.md)
+- [検証方針](../rdma-pull-validation-policy.md)
+- [専門 Agent の議論](../../worklog/discussions/20261128-200933-rdma-technology-review/conclusion.md)
 - [rdma-core](https://github.com/linux-rdma/rdma-core)

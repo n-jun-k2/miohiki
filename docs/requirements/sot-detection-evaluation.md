@@ -1,6 +1,6 @@
 # SOT と Detection の対応付けの検討方針
 
-2026-11-25 にユーザーが承認。先行する [汎用 MOT の議論](../../worklog/discussions/20261125-182408-mot-requirements/conclusion.md) と [TAM 検討](../../agent_log/tam-proposal.md) を踏まえた方針。
+2026-11-25 にユーザーが承認。先行する [汎用 MOT の議論](../../worklog/discussions/20261125-182408-mot-requirements/conclusion.md) と [TAM 検討](../../worklog/discussions/20261125-182408-mot-requirements/tam-proposal.md) を踏まえた方針。
 
 - 初期構成は Track ごとの SOT を追跡の主体とする。Detection は新規対象の発見と、対応が明確な Track の確認・補正に使う。曖昧な Detection は無理に補正に使わず、具体的な扱いは決めていない。
 - Detection による補正時は、既存合意に従って SOT を停止・再起動し、Track ID を維持する。補正の頻度や具体的な対応付け条件は未決定。

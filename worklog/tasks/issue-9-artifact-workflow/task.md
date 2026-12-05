@@ -16,7 +16,7 @@ Issue: #9 https://github.com/n-jun-k2/miohiki/issues/9
 - `AGENTS.md`：プロジェクト共通の指示と規約。
 - `.codex/agents/`：既存Agentの責務と判断基準。
 - `.agents/skills/`：既存Skillの実行手順。
-- `agent_log/`：既存の要件・開発規約・設計情報。
+- 旧資料：既存の要件・開発規約・設計情報。
 - `worklog/tasks/`：Issue単位の作業記録。
 - `worklog/reports/`：調査結果・報告書。
 - `docs/`：既存の要件・設計・仕様資料。

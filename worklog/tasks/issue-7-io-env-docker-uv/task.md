@@ -12,14 +12,14 @@ IO_ENVを独立したDockerコンテナとして起動できるよう、uvによ
 
 ## Context Pointers
 
-- `agent_log/requirements.md`：IO_ENVの現行方針、段階的な開発順序、合意済み要件および未決事項。
+- `docs/requirements/mot-project-overview.md`：IO_ENVの現行方針、段階的な開発順序、合意済み要件および未決事項。
 - `docker/service-a/Dockerfile`：既存のDocker環境の構成例。
 - `src/service_a/pyproject.toml`：既存のuv依存管理の構成例。
 - `src/service_a/uv.lock`：既存の依存ロックファイル。
 - `compose.yaml`：既存サービスの起動構成。
 - `README.md`：環境構成と利用方法。
 - `AGENTS.md`：プロジェクト共通の開発規約。
-- `agent_log/unit-test-policy.md`：単体テスト方針。
+- `.codex/guidelines/unit-test-policy.md`：単体テスト方針。
 - `.codex/guidelines/coding-standards.md`：既存のコーディング・設計規約。
 - [Issue #5](https://github.com/n-jun-k2/miohiki/issues/5)：初期要件整理。
 
@@ -54,7 +54,7 @@ IO_ENVを独立したDockerコンテナとして起動できるよう、uvによ
 
 - サービス固有のテストはプロジェクトルートの `tests/{サービス名}/` に配置し、`src/` には置かない。不要なサブディレクトリを作らない。
 - 複数サービスで使う共通テストは `tests/common/` に配置する。
-- 共通の配置規約を `agent_log/unit-test-policy.md` に定め、実装・テスト・レビュー担当の参照と整合させる。
+- 共通の配置規約を `.codex/guidelines/unit-test-policy.md` に定め、実装・テスト・レビュー担当の参照と整合させる。
 
 - 単体テストにはpytestを使用する。
 - 既存の単体テスト方針に従う。

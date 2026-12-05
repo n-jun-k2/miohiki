@@ -51,6 +51,6 @@ pyverbs は第一候補として暫定採用済み。サービス間で同一バ
 - 異常時の網羅的な安全性証明。PoC でも失敗状態とタイムアウトを明示し、終結確認ができない領域を安全に再利用したと見なさない。
 - 現在の WSL では `/dev/infiniband` がなく、実デバイス認識・接続・READ は未検証。RDMA 対応 Linux / RXE またはハードウェア環境が必要。
 
-参照：[承認された技術選定方針](../../agent_log/rdma-python-technology-review.md)、[検証方針](../rdma-pull-validation-policy.md)。
+参照：[承認された技術選定方針](../research/rdma-python-technology-review.md)、[検証方針](../rdma-pull-validation-policy.md)。
 
-**現状：** 本文は策定時点の計画。後続の設計と保留状態は [設計](../architecture/rdma-pull-poc.md) と [進捗](../../agent_log/rdma-pull-poc-progress.md) を参照。
+**現状：** 本文は策定時点の計画。後続の設計と保留状態は [設計](../architecture/rdma-pull-poc.md) と [進捗](../../worklog/reports/20261128_rdma-pull-poc-progress.md) を参照。

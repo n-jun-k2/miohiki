@@ -14,8 +14,8 @@
 
 - `.codex/guidelines/approval.md`：正本と環境影響の分類を定義。
 - `.codex/guidelines/approval-policy.md`：互換案内に変更。
-- `AGENTS.md`、`.agents/skills/`、`.codex/guidelines/`、`agent_log/`：現行参照と環境手順を更新。
-- `agent_log/unit-test-policy.md`：コンテナ依存テストと独立した文書・設定確認を区別。
+- `AGENTS.md`、`.agents/skills/`、`.codex/guidelines/`、旧資料：現行参照と環境手順を更新。
+- `.codex/guidelines/unit-test-policy.md`：コンテナ依存テストと独立した文書・設定確認を区別。
 
 ## 検証・レビュー
 

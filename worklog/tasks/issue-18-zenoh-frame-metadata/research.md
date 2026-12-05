@@ -8,7 +8,7 @@ REC_ENVが複数IO_ENVから受け取る描画済みフレームを識別し、�
 
 ## ローカル資料
 
-- agent_log/requirements.md はJPEG連番と日付・フレーム番号・実行ID・カメラIDの整理を候補としているが、ID発行元、時刻の意味、連続配信契約は未確定。
+- docs/requirements/mot-project-overview.md はJPEG連番と日付・フレーム番号・実行ID・カメラIDの整理を候補としているが、ID発行元、時刻の意味、連続配信契約は未確定。
 - src/common/zenoh_frames.py はid/generation/size/sha256の長さ付きJSON headerを使う固定フレームQuery/Queryable PoC。Pub/Sub連続streamの契約として流用しない。
 - Issue #19は描画済み連続配信とPublisher dropの連番観測を挙げる。Issue #20はJPEGを再圧縮せず保存し、source/camera/session/frameを区別し、queue受理数と永続化数を分ける。
 - Issue #19/#20は全frameの到達を保証していない。
