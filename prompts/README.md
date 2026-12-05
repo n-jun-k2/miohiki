@@ -38,8 +38,8 @@ agentic-development/
 
 | 指示書 | 概要 |
 |---|---|
-| [setup-multi-agent.md](prompts/setup-multi-agent.md) | プロジェクトに適したAgent・Skill・マルチエージェント議論環境を構築する |
-| [setup-worklog.md](prompts/setup-worklog.md) | ユーザーおよびエージェント間の依頼・回答・議論履歴を保存する仕組みを構築する |
+| [setup-multi-agent.md](setup-multi-agent.md) | プロジェクトに適したAgent・Skill・マルチエージェント議論環境を構築する |
+| [setup-worklog.md](setup-worklog.md) | ユーザーおよびエージェント間の依頼・回答・議論履歴を保存する仕組みを構築する |
 
 ## Getting Started
 

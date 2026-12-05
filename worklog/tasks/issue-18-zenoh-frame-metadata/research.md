@@ -8,14 +8,14 @@ REC_ENVが複数IO_ENVから受け取る描画済みフレームを識別し、�
 
 ## ローカル資料
 
-- agent_log/requirements.md はJPEG連番と日付・フレーム番号・実行ID・カメラIDの整理を候補としているが、ID発行元、時刻の意味、連続配信契約は未確定。
+- ../../../docs/requirements/mot-project-overview.md はJPEG連番と日付・フレーム番号・実行ID・カメラIDの整理を候補としているが、ID発行元、時刻の意味、連続配信契約は未確定。
 - src/common/zenoh_frames.py はid/generation/size/sha256の長さ付きJSON headerを使う固定フレームQuery/Queryable PoC。Pub/Sub連続streamの契約として流用しない。
 - Issue #19は描画済み連続配信とPublisher dropの連番観測を挙げる。Issue #20はJPEGを再圧縮せず保存し、source/camera/session/frameを区別し、queue受理数と永続化数を分ける。
 - Issue #19/#20は全frameの到達を保証していない。
 
 ## 一次資料と確認事実
 
-- [Zenoh Abstractions](https://zenoh.io/docs/manual/abstractions/) — keyは階層的なkey expression、encodingは値の形式を示す。Zenoh timestampはfirst-router receptionに関連するHLCで、アプリの撮影時刻を代替しない。
+- [Zenoh Abstractions](https://zenoh.io../../../docs/manual/abstractions/) — keyは階層的なkey expression、encodingは値の形式を示す。Zenoh timestampはfirst-router receptionに関連するHLCで、アプリの撮影時刻を代替しない。
 - [Zenoh 1.0 Protocol: PUT and extensions](https://spec.zenoh.io/spec/1.0.0/data-plane/push.html) — attachmentはSampleに付くopaque bytes。添付JSONの意味/schemaはアプリが定義する。
 - [Zenoh Python API release 1.10.2](https://zenoh-python.readthedocs.io/_/downloads/en/latest/pdf/) — 2026-12-01時点の文書版は1.10.2で、put attachment引数と受信Sample attachment APIを記載。実コンテナ間round-tripは未検証。
 - [Zenoh Python API 1.10.0 reference](https://zenoh-python.readthedocs.io/en/1.10.0/api_reference.html) — Sampleはpayloadとmetadataを持つ。AdvancedPublisher miss detectionはunstable API。

@@ -12,7 +12,7 @@ Issue: #10 https://github.com/n-jun-k2/miohiki/issues/10
 - `AGENTS.md`：共通指示。
 - `.codex/agents/`、`.agents/skills/`：Agent・Skill定義。create-task、flow-development（flow-taskの有無を確認）および開発・調査・設計・レビュー関連を確認する。
 - `.codex/guidelines/git-workflow.md`、`.codex/guidelines/worklog-policy.md`：Git運用と作業記録。
-- `agent_log/`：既存の開発・報告規約。
+- 旧資料：既存の開発・報告規約。
 - #9：成果物管理の関連タスク。重複を確認し、本タスクは承認ポリシーに絞る。
 
 ## Constraints

@@ -1,8 +1,8 @@
 # 調査報告・文書化ワークフロー構築案（承認済み）
 
-> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../.codex/guidelines/approval-policy.md) を正本とする。
+> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../../.codex/guidelines/approval-policy.md) を正本とする。
 
-2026-11-26。対象: [setup-reporting-workflow.md](../prompts/setup-reporting-workflow.md) と、操作が権限等で失敗した際に手動 CLI と再開手順を示すユーザー指示。既存の共通作業ログ、議論記録、承認済み資料の扱いは維持する。
+2026-11-26。対象: [setup-reporting-workflow.md](../../prompts/setup-reporting-workflow.md) と、操作が権限等で失敗した際に手動 CLI と再開手順を示すユーザー指示。既存の共通作業ログ、議論記録、承認済み資料の扱いは維持する。
 
 ## 現状と役割分担
 
@@ -19,7 +19,7 @@
 | `AGENTS.md` | 報告書の保存先、利用条件、会話ログ・報告書・承認済み docs・生データの区別を簡潔に追加。失敗時の手動操作案内への参照を追加 |
 | `.codex/guidelines/git-workflow.md` | 権限・認証・環境等の失敗時に停止箇所、実行済みと未実行、原因、環境に合った手動 CLI、検証方法、再開点を提示。破壊的操作や保護回避を推奨せず、秘密情報を求めない |
 | `.agents/skills/flow-development/SKILL.md` | 必要な場合に `wf-report` を利用する接点を追加。全作業で報告書を強制しない |
-| `agent_log/multi-agent-workflow.md`、`README.md` | 既存フローからの利用例、報告とログの責任分担、失敗時の手動実行案内を記載 |
+| `.codex/guidelines/multi-agent-workflow.md`、`README.md` | 既存フローからの利用例、報告とログの責任分担、失敗時の手動実行案内を記載 |
 
 議論担当専門 Agent の編集禁止は維持し、`project_secretary` の報告書編集のみ例外として明示する。議論本体の `worklog/discussions/`、`worklog/*.txt`、承認済みの `docs/` は従来の手順と管理者の責務を維持する。報告書を docs の正本に移すときは変更案を提示し、承認状態を確認する。
 

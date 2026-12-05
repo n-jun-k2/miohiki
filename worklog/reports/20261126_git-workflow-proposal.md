@@ -1,8 +1,8 @@
 # Git・GitHub 開発ワークフロー構築案（承認済み）
 
-> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../.codex/guidelines/approval-policy.md) を正本とする。
+> 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../../.codex/guidelines/approval-policy.md) を正本とする。
 
-2026-11-26。[setup-git-workflow.md](../prompts/setup-git-workflow.md) に基づく案。既存の [開発ワークフロー](development-workflow-proposal.md) と AGENTS.md の共通ログを再利用する。アプリ本体・Issue・PR は今回作らない。
+2026-11-26。[setup-git-workflow.md](../../prompts/setup-git-workflow.md) に基づく案。既存の [開発ワークフロー](20261126_development-workflow-proposal.md) と AGENTS.md の共通ログを再利用する。アプリ本体・Issue・PR は今回作らない。
 
 ユーザーが本構築案を承認。以下の現状は調査時点の記録。
 
@@ -34,7 +34,7 @@
 | `.github/ISSUE_TEMPLATE/` | 要件・スコープ・完了条件・テスト・依存と未決事項を記す最小テンプレート |
 | `.github/pull_request_template.md` | 既存未追跡ファイルを尊重し、必要な不足項目だけ加える。サンプル `Closes #12` は誤リンク防止の案内に変更 |
 | `.github/workflows/` | PR の差分の基本検査を行う最小 CI を検討。アプリのビルド・テストが未定のためそれらの成功を偽装しない。実装後に実際のコマンドを追加 |
-| `README.md`、`agent_log/` | 運用・認証の境界と現状、検証結果を記録 |
+| `README.md`、旧資料 | 運用・認証の境界と現状、検証結果を記録 |
 
 Agent は既存の worker、evaluation_specialist、critical_reviewer とメインを使う。Git/PR の準備はメインが担当し、現時点で release 専任 Agent を増やさない。利用環境で GitHub plugin を利用可能なら権限に応じて利用する。
 

@@ -1,6 +1,6 @@
 # Zenoh 検証のプロファイリング技術選定案
 
-状態：提案・未承認。対象は [Zenoh 移行計画](zenoh-migration-plan.md) の画像取得検証。ツールの導入や実測はまだ行っていない。
+状態：提案・未承認。対象は [Zenoh 移行計画](../../docs/plans/zenoh-container-data-sharing.md) の画像取得検証。ツールの導入や実測はまだ行っていない。
 
 ## 技術選定
 

@@ -1,6 +1,6 @@
 # RDMA Pull PoC 実装・調査状況
 
-状態：ユーザーの指示により開発を一旦保留。双方向 RDMA READ は実装・検証されなかった。実行コードと RDMA 専用 Compose 設定は削除し、調査・設計を保持する。[Zenoh 移行計画](zenoh-migration-plan.md)は承認済み。
+状態：ユーザーの指示により開発を一旦保留。双方向 RDMA READ は実装・検証されなかった。実行コードと RDMA 専用 Compose 設定は削除し、調査・設計を保持する。[Zenoh 移行計画](../../docs/plans/zenoh-container-data-sharing.md)は承認済み。
 
 - 承認されたメモリ登録、参照情報交換、RC QP および READ 数の条件を詳細設計に反映した。
 - 制御メッセージの TCP フレーム化と、サイズ超過・切断の基本テストを追加した。Python 3.9 と 3.12 の一時コンテナでテストを実行した。

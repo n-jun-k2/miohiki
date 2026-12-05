@@ -23,8 +23,8 @@
 │   ├── HD/                       # HD のフレーム画像
 │   ├── FHD/                      # FHD のフレーム画像
 │   └── QHD/                      # QHD のフレーム画像
-├── docs/                         # 要件や検証方針
-├── agent_log/                    # 要件・方針などの検討記録
+├── docs/                         # 要件・設計・調査の正本
+├── .codex/guidelines/            # Agent/Codex の現行運用規則
 ├── worklog/                      # 議論や作業のログ
 ├── prompts/                      # ワークフロー設定用の依頼文
 ├── .agents/                      # Agent と Skill の設定
@@ -93,7 +93,7 @@ for service in service-a service-b; do
 done
 ```
 
-テスト実装は [単体テスト方針](agent_log/unit-test-policy.md) を参照してください。
+テスト実装は [単体テスト方針](.codex/guidelines/unit-test-policy.md) を参照してください。
 
 ## 索引
 
@@ -106,14 +106,14 @@ done
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
 - [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
-- [現在の要件と検討事項](agent_log/requirements.md)：合意済み方針、提案、未決事項
-- [検討記録の一覧](agent_log/README.md)：要件・設計・開発運用に関する文書
-- [マルチエージェントの使い方](agent_log/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
+- [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
+- [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
+- [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
 - [複数タスクの一括Issue化](worklog/batches/README.md)：候補、承認、再開の記録形式
 
-要件の整理と検討環境については [agent_log](agent_log/README.md) を参照してください。
+要件は `docs/requirements/`、現行運用規則は `.codex/guidelines/`、議論・作業経緯は `worklog/` を参照してください。
 
-開発作業での Agent の役割と委譲方法は [開発段階の方針](agent_log/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
+開発作業での Agent の役割と委譲方法は [開発段階の方針](.codex/guidelines/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
 
 タスク定義・Issue 作成は、単一タスクなら `$create-task`、複数候補の洗い出し・一括承認・Issue化なら `$flow-task-batch` を利用します。Issue を起点とする開発全体は `$flow-development`、各工程は `$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` を利用できます。設計には既存の `$flow-design` を使います。Skill の発見は実行環境に依存し、追加後は新しい Codex セッションが必要な場合があります。
 
@@ -144,7 +144,7 @@ IO_ENV について、映像取得・表示・保存の要件を整理してく�
 カメラは1台以上、Linux コンテナで OpenCV を使います。
 ```
 
-既存の Markdown ファイルを議題として渡すこともできます。承認済みの方針は [現在の要件と検討事項](agent_log/requirements.md) にまとめています。
+既存の Markdown ファイルを議題として渡すこともできます。承認済みの方針は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) にまとめています。
 
 ### 技術を調査・議論する
 
@@ -210,7 +210,7 @@ IO_ENV の検討記録を読み、決定事項と未決事項を報告書にま�
 
 - `worklog/tasks/issue-{番号}-{要約}/`：Issue の写しと、必要に応じ調査・計画・レビュー・報告および簡潔な経緯。過去の `worklog/` は保持します。
 - `worklog/reports/`：調査、技術判断、実験結果や進捗の報告書。`data/output/` は実験の生データ・生成物に使います。
-- `agent_log/`：現在の方針、提案、未決事項の索引。
+- `.codex/guidelines/`：現在の Agent/Codex 運用規則。
 - `docs/requirements/`：承認済み要件。承認済み設計・判断・実装計画は必要に応じて `docs/architecture/`、`docs/decisions/`、`docs/plans/` に記録します。
 
-詳しい手順と、実際に検証済みの範囲は [マルチエージェントの検討環境](agent_log/multi-agent-workflow.md) を参照してください。
+詳しい手順と、実際に検証済みの範囲は [マルチエージェントの検討環境](.codex/guidelines/multi-agent-workflow.md) を参照してください。

@@ -13,7 +13,7 @@ Issue #32。調査日: 2026-12-04。状態: 調査を完了し、後続の明示
 
 Agents: algorithm_engineer、critical_reviewer、evaluation_specialist、github_operation_approver、mot_researcher、project_secretary、requirements_analyst、software_architect。設定はagents enabled/max 3。
 
-推奨: 既存資産を維持。必要ならcitation-verificationのみ固定版で検討し、任意呼出し、公開書誌のみ、通信先明示、API失敗は未確認、既存approval/worklog/Docker規則優先。正例/不一致/API停止/部分応答を評価。rollbackは追加物だけ。全Skill個別監査、固定commit再確認、実ネットワーク評価は未実施。
+推奨: 既存資産を維持。必要ならcitation-verificationのみ固定版で検討し、任意呼出し、公開書誌のみ、通信先明示、API失敗は未確認、既存approval../../Docker規則優先。正例/不一致/API停止/部分応答を評価。rollbackは追加物だけ。全Skill個別監査、固定commit再確認、実ネットワーク評価は未実施。
 
 出典: [OpenAI Skills](https://developers.openai.com/plugins/concepts/skills), [Superpowers README](https://github.com/obra/superpowers/blob/main/README.md), [K-Dense README](https://github.com/K-Dense-AI/scientific-agent-skills/blob/main/README.md), [Kalaris citation verification](https://raw.githubusercontent.com/KalarisLabs/research-agent-skills/main/skills/citation-verification/SKILL.md), [Autopilot license](https://raw.githubusercontent.com/crabin/research-autopilot/main/references/academic-research-skills/LICENSE).
 

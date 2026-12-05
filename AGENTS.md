@@ -11,7 +11,7 @@
 - 既存の変更を尊重し、依頼に関係のない変更を避ける。
 - 実装や設定を追加・変更した場合は、利用方法や必要な環境について `README.md` を適宜更新する。
 - 変更に適したテストや動作確認を実施し、実施できなかった場合はその旨を報告する。
-- 単体テストは `agent_log/unit-test-policy.md` の pytest・ケース定義・各サービスでの実行方針に従う。
+- 単体テストは `.codex/guidelines/unit-test-policy.md` の pytest・ケース定義・各サービスでの実行方針に従う。
 - コードの設計・計画・実装・テスト・レビュー前に `.codex/guidelines/coding-standards.md` を読み、適用する。
 - リポジトリ内の編集とGit操作はプロジェクトディレクトリで行う。Python等の開発環境・依存関係と開発用ソースコードのビルド・実行・テストは、WSL2経由でDocker Engineを使ったコンテナ内で行う。Docker/WSLが使えない場合は、それらコンテナを必要とする開発作業だけを止め、独立した調査・編集・Git操作を続ける。
 - `.agents/`・`.codex/` 配下を含む、Codex/Agentの指示・Plugin・Skill・Marketplace・プロジェクト設定などホスト上で適用される設定は、ホスト上で編集・設定・確認まで完結させる。YAML・JSON・TOML等の構文・スキーマ確認も、ホスト設定の一部としてホスト上で行い、Dockerコンテナを起動しない。これらの確認のための開発ツール導入も行わず、利用可能なホスト標準機能や既存ツールを使う。ホストOSへの開発ツール導入やシステム設定変更が必要な場合は、プロジェクト内変更と区別し、承認条件は `.codex/guidelines/approval.md` に従う。
@@ -35,7 +35,7 @@
 
 - 合意済み、提案、未決定を区別し、正本と成果物の保存・引継ぎは `.codex/guidelines/worklog-policy.md` に従う。
 - 複数の専門家による要件整理・議論・設計には、それぞれ `flow-requirements`、`flow-discussion`、`flow-design` を利用する。手順は各 Skill とその参照先に従う。
-- 承認済みの要件・設計と議論記録の扱いは `agent_log/multi-agent-workflow.md` を参照する。
+- 承認済みの要件・設計と議論記録の扱いは `.codex/guidelines/multi-agent-workflow.md` を参照する。
 
 ## 報告書
 

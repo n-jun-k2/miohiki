@@ -12,4 +12,4 @@
 
 これらの環境依存性を踏まえ、現在は TCP/IP 上の Zenoh Query / Queryable を検証する。既存の RDMA 計画・設計・詳細ログは履歴として残し、移行後の仕様と区別する。
 
-詳細は [当時の調査記録](../../agent_log/rdma-pull-poc-progress.md) と [Zenoh 移行計画](../../agent_log/zenoh-migration-plan.md) を参照。
+詳細は [当時の調査記録](../../worklog/reports/20261128_rdma-pull-poc-progress.md) と [Zenoh 移行計画](../plans/zenoh-container-data-sharing.md) を参照。

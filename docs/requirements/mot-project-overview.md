@@ -1,22 +1,22 @@
 # 現在の要件と検討事項
 
-汎用 MOT の要件候補と専門レビューは [議論記録](../worklog/discussions/20261125-182408-mot-requirements/conclusion.md) を参照。以下に明記した後続の合意を除き、その候補は未承認。
+汎用 MOT の要件候補と専門レビューは [議論記録](../../worklog/discussions/20261125-182408-mot-requirements/conclusion.md) を参照。以下に明記した後続の合意を除き、その候補は未承認。
 
-SOT 軸の追跡と TAM の位置付けは [検討メモ](tam-proposal.md) を参照。TAM の適用方法は未決定。
+SOT 軸の追跡と TAM の位置付けは [検討メモ](../../worklog/discussions/20261125-182408-mot-requirements/tam-proposal.md) を参照。TAM の適用方法は未決定。
 
-IO_ENV 単位の要件・仕様は [議論記録](../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md) を参照。新しい提案は未承認。
+IO_ENV 単位の要件・仕様は [議論記録](../../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md) を参照。新しい提案は未承認。
 
-IO_ENV は1デバイスにつき1インスタンスとし、複数台では台数分を起動する。従来の複数映像を1ウィンドウに並べる方針を変更した。[今回の設計検討](../worklog/discussions/20261128-222559-io-env-per-device/conclusion.md) の詳細は提案・未承認。以前の [設計候補](../worklog/discussions/20261127-221530-io-env-design/conclusion.md) は履歴であり、複数映像の配置を前提とする部分は現行方針に適用しない。保存機能は初期実装では一旦保留。対象環境や通信方式等は確認中。
+IO_ENV は1デバイスにつき1インスタンスとし、複数台では台数分を起動する。従来の複数映像を1ウィンドウに並べる方針を変更した。[今回の設計検討](../../worklog/discussions/20261128-222559-io-env-per-device/conclusion.md) の詳細は提案・未承認。以前の [設計候補](../../worklog/discussions/20261127-221530-io-env-design/conclusion.md) は履歴であり、複数映像の配置を前提とする部分は現行方針に適用しない。保存機能は初期実装では一旦保留。対象環境や通信方式等は確認中。
 
-コンテナ間通信は当初 RDMA ベースを検討したが、その後 [Zenoh への移行](zenoh-migration-plan.md) と [PoC](../docs/research/zenoh-poc-results.md) を実施した。IO_ENV 初期実装では Zenoh Query / Queryable が候補であり、実 MOT との通信契約は未確定。
+コンテナ間通信は当初 RDMA ベースを検討したが、その後 [Zenoh への移行](../plans/zenoh-container-data-sharing.md) と [PoC](../research/zenoh-poc-results.md) を実施した。IO_ENV 初期実装では Zenoh Query / Queryable が候補であり、実 MOT との通信契約は未確定。
 
-2026-11-29 の指示により、未決事項に影響されない合意済み機能から段階的に実装する。初期対象は動画ファイルまたは OpenCV デバイス入力、最新フレーム、表示1ウィンドウと表示無効、模擬 MOT と1対1、非同期の取得・結果取得・表示、設定可能な入力・解像度・FPS・接続先。Zenoh Query / Queryable は初期候補、映像保存は初期対象外。最新の有効な追跡結果を描画し、結果取得ができなくても映像表示を継続する。初期開発の順序は、単体取得・表示、最新フレーム公開、模擬 MOT の取得・結果公開、非同期結果取得・描画、複数 IO_ENV、実機、実 MOT 結合、性能評価。前回の初期実装はユーザーの指示により取り消し、新しいタスクワークフローから改めて進める。2026-11-28 の [調査報告](../worklog/reports/20261128_IO_ENV実装準備と進め方.md) は当時の履歴であり、表示方法等の未決扱いは今回の指示で更新された。正式受入に必要な契約と対象環境は引き続き未完備。
+2026-11-29 の指示により、未決事項に影響されない合意済み機能から段階的に実装する。初期対象は動画ファイルまたは OpenCV デバイス入力、最新フレーム、表示1ウィンドウと表示無効、模擬 MOT と1対1、非同期の取得・結果取得・表示、設定可能な入力・解像度・FPS・接続先。Zenoh Query / Queryable は初期候補、映像保存は初期対象外。最新の有効な追跡結果を描画し、結果取得ができなくても映像表示を継続する。初期開発の順序は、単体取得・表示、最新フレーム公開、模擬 MOT の取得・結果公開、非同期結果取得・描画、複数 IO_ENV、実機、実 MOT 結合、性能評価。前回の初期実装はユーザーの指示により取り消し、新しいタスクワークフローから改めて進める。2026-11-28 の [調査報告](../../worklog/reports/20261128_IO_ENV実装準備と進め方.md) は当時の履歴であり、表示方法等の未決扱いは今回の指示で更新された。正式受入に必要な契約と対象環境は引き続き未完備。
 
 最終更新: 2026-12-02
 
 ## エージェント開発環境の検討事項
 
-2026-12-02 に、`create-task` を起点とした複数タスクの並行調査・一括承認・Issue作成フローを検討・実装している。設計根拠は[議論結論](../worklog/discussions/20261202-1050-create-task-batch/conclusion.md)、実装タスクは [Issue #30](https://github.com/n-jun-k2/miohiki/issues/30) を参照する。
+2026-12-02 に、`create-task` を起点とした複数タスクの並行調査・一括承認・Issue作成フローを検討・実装している。設計根拠は[議論結論](../../worklog/discussions/20261202-1050-create-task-batch/conclusion.md)、実装タスクは [Issue #30](https://github.com/n-jun-k2/miohiki/issues/30) を参照する。
 
 ## 目的
 
@@ -37,12 +37,12 @@ IO_ENV は1デバイスにつき1インスタンスとし、複数台では台�
 
 ### 処理と表示
 
-- カメラは1台以上を対象とし、IO_ENV は Linux ベースのコンテナで動作する。OpenCV を介してキャプチャーボードやカメラの映像を取得する。対象機器・バックエンドや複数台の上限は未決。出典は [IO_ENV の合意記録](../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md)。
+- カメラは1台以上を対象とし、IO_ENV は Linux ベースのコンテナで動作する。OpenCV を介してキャプチャーボードやカメラの映像を取得する。対象機器・バックエンドや複数台の上限は未決。出典は [IO_ENV の合意記録](../../worklog/discussions/20261125-221359-io-env-requirements/conclusion.md)。
 
 - 1デバイスにつき1つの IO_ENV を対応させ、複数デバイスの場合は台数分の IO_ENV を起動する。複数映像を1つの IO_ENV のウィンドウに並べる従来方針は変更する。
 
 - 初期構成では各 Track の SOT を追跡の主体とし、Detection を新規対象の発見と、対応が明確な Track の確認・補正に使う。曖昧な Detection は無理に補正に使わず、その扱いは今後検討する。
-- まず SOT と Detection の対応付けで実際に生じる問題を観察し、その結果に基づいて対策・評価候補を絞る。TAM は評価候補として残し、初期構成への組み込みは確定しない。詳細は [承認済み方針](../docs/requirements/sot-detection-evaluation.md)。
+- まず SOT と Detection の対応付けで実際に生じる問題を観察し、その結果に基づいて対策・評価候補を絞る。TAM は評価候補として残し、初期構成への組み込みは確定しない。詳細は [承認済み方針](sot-detection-evaluation.md)。
 - Detection と SOT の実行間隔はパラメータで指定できるようにする。間隔は MOT_ENV が実際に処理したフレーム数を基準とする。
 - リアルタイム性を重視し、処理が追いつかない場合はフレームを飛ばす。
 - IO_ENV は MOT_ENV が持つ最新の追跡結果を取得し、BBOX と Track ID を映像に表示する。結果を映像フレームと同期して待つことはせず、時間差があってもそのまま表示する。

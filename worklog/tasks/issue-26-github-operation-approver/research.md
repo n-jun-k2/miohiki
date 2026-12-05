@@ -5,7 +5,7 @@
 - `.codex/agents/*.toml` が `name`、`description`、複数行の `developer_instructions` を持つプロジェクトAgent定義として使われている。
 - `.codex/config.toml` でAgent機能は有効化済みで、最大同時実行数は3。
 - `.agents/skills/` にSkill単位の `SKILL.md` があり、他のSkillから名前で参照している。
-- `agent_log/development-agent-policy.md` はAgent定義中の制約を行動指示として扱い、独立したサンドボックスではないと明記する。
+- `../../../.codex/guidelines/development-agent-policy.md` はAgent定義中の制約を行動指示として扱い、独立したサンドボックスではないと明記する。
 - Issue #27の `.codex/guidelines/approval.md` はタスク承認、権限管理、作業範囲の正本であり、#26では承認ルールを重複定義せずGitHub APIの事前確認手順を接続する。
 
 ## 設計上の含意
