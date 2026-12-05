@@ -13,8 +13,8 @@ IO_ENV で OpenCV を使って動画ファイルから映像を取得し、動�
 - `compose.yaml`：IO_ENV のサービス、環境変数、マウント設定。
 - `src/io_env/`、`docker/io-env/Dockerfile`：IO_ENV の実装、依存関係、既存 Docker 構成。
 - `README.md` の「WSL2 Docker Engineを使った開発」「IO_ENV の起動とテスト」：開発環境と現在の起動・テスト手順。
-- `../../../docs/requirements/mot-project-overview.md`：IO_ENV の現行方針。
-- `AGENTS.md`、`.codex/guidelines/coding-standards.md`、`../../../.codex/guidelines/unit-test-policy.md`：共通規約、コーディング規約、単体テスト方針。
+- `docs/requirements/mot-project-overview.md`：IO_ENV の現行方針。
+- `AGENTS.md`、`.codex/guidelines/coding-standards.md`、`.codex/guidelines/unit-test-policy.md`：共通規約、コーディング規約、単体テスト方針。
 - [Issue #7](https://github.com/n-jun-k2/miohiki/issues/7)：既存の IO_ENV 基盤整備。
 
 ## Constraints

@@ -9,7 +9,7 @@
 - 対応: 複数タスク候補へ言い換え、単一/複数の入口案内を一文に統合。
 - Warning 2: Issue再利用時のtask.md/作業記録作成と、本文・状態の適合確認が不足。
 - 対応: 作成または再利用後にタイトル・本文・状態・Done Whenを確認し、既存Issueを正本にして各Issue記録へ同期する手順を追加。ドライランに再利用と調査部分時の保留を追加。
-- Warning 3: `../../../docs/requirements/mot-project-overview.md` の最終更新日が追記より古い。
+- Warning 3: `docs/requirements/mot-project-overview.md` の最終更新日が追記より古い。
 - 対応: 最終更新日を2026-12-02に更新。
 
 ## 再レビュー

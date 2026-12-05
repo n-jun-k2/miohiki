@@ -20,3 +20,4 @@
 - 判定：Critical なし、実装を止める指摘なし。現行 Markdown 参照は Issue #34 の作業記録以外に旧パスなし。raw `.txt` 引用は履歴として残る。
 - Warning：標準 `git diff --check` は CRLF を trailing whitespace と判定する。対応：`git -c core.whitespace=cr-at-eol diff --check` を正式検証に用い、出力なしを確認。CRLF は既存設定に沿う。
 - リンク走査 0 broken、旧ディレクトリ不存在、RDMA/pyverbs の承認状態と時系列整合、重複 RDMA 文書の canonical docs への統合を確認。
+- PR作成後の独立自己レビューでリンク置換の残り（2件）を発見し修正。加えて再走査で旧置換に由来するZenohの外部URL誤記も修正。最終再レビューは Critical/Warning なし、全内部リンク・外部URL異常パターン走査 0 件。

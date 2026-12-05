@@ -22,4 +22,5 @@
 - [x] 全ての有効な Markdown リンクと現行設定参照を更新。
 - [x] 旧ディレクトリを削除し、README 等から現行規則・要件・作業記録へ辿れる。過去の `.txt` 原文に引用された旧パス表記は履歴資料として保持。
 - [x] `git -c core.whitespace=cr-at-eol diff --check`、リンク確認、独立レビューを完了。
-- [ ] commit、push、PR作成・CI結果を記録。
+- [x] commit、push、PR作成を実施し、CI結果を記録。
+- [ ] 追加リンク修正の commit・push と最新 head の CI 結果を確認。

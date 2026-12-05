@@ -10,10 +10,10 @@ Issue: https://github.com/n-jun-k2/miohiki/issues/34
 ## Context Pointers
 
 - `AGENTS.md`：現行ルールと `agent_log` 参照。
-- `../../../.codex/guidelines/README.md`：現行索引。
+- `.codex/guidelines/README.md`：現行索引。
 - `.codex/guidelines/`：承認、Git、作業記録、コーディングの現行規約。
-- `../../../.codex/guidelines/unit-test-policy.md`、`development-agent-policy.md`、`multi-agent-workflow.md`：現行運用ルール。
-- `../../../docs/requirements/mot-project-overview.md` と技術記録・旧提案：合意・未決・履歴を含む。
+- `.codex/guidelines/unit-test-policy.md`、`development-agent-policy.md`、`multi-agent-workflow.md`：現行運用ルール。
+- `docs/requirements/mot-project-overview.md` と技術記録・旧提案：合意・未決・履歴を含む。
 - `README.md`、`.agents/skills/`、`.codex/`、`docs/`、`worklog/`：参照更新対象。
 
 ## Constraints

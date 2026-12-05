@@ -2,7 +2,7 @@
 
 > 履歴資料：当時の案と承認を記録する。現在の承認条件は [承認ポリシー](../../.codex/guidelines/approval-policy.md) を正本とする。
 
-2026-11-26。入力: [setup-dev-workflow.md](../../prompts/setup-dev-workflow.md)。既存の [開発 Agent 方針](../../.codex/guidelines/../../.codex/guidelines/development-agent-policy.md)、[議論手順](../../.agents/skills/references/discussion.md)、[合意済み要件](../../docs/requirements/sot-detection-evaluation.md) を再利用する。IO_ENV の要件は一部検討中で、全体の設計や実装計画は未承認。アプリケーションコード、言語・ビルド・テスト環境は現時点で未確定。Codex CLI は 0.172.0。公式の [Codex multi-agent](https://developers.openai.com/codex/multi-agent) と [skills](https://developers.openai.com/codex/skills) を確認したが、実際の設定認識と実行可能性は作成後に検証する。
+2026-11-26。入力: [setup-dev-workflow.md](../../prompts/setup-dev-workflow.md)。既存の [開発 Agent 方針](../../.codex/guidelines/development-agent-policy.md)、[議論手順](../../.agents/skills/references/discussion.md)、[合意済み要件](../../docs/requirements/sot-detection-evaluation.md) を再利用する。IO_ENV の要件は一部検討中で、全体の設計や実装計画は未承認。アプリケーションコード、言語・ビルド・テスト環境は現時点で未確定。Codex CLI は 0.172.0。公式の [Codex multi-agent](https://developers.openai.com/codex/multi-agent) と [skills](https://developers.openai.com/codex/skills) を確認したが、実際の設定認識と実行可能性は作成後に検証する。
 
 ## Agent の責務
 
@@ -43,7 +43,7 @@
 ## 変更予定
 
 - 新規: 上記6つの Skill 定義。独立した Agent の TOML は追加しない。
-- 更新: `.codex/guidelines/../../.codex/guidelines/development-agent-policy.md` と `.codex/guidelines/multi-agent-workflow.md` の役割・手順、`README.md` の利用方法。必要に応じ `AGENTS.md` は共通方針への参照のみ追加。既存の議論 Skill と共通ログルールは重複定義しない。
+- 更新: `.codex/guidelines/development-agent-policy.md` と `.codex/guidelines/multi-agent-workflow.md` の役割・手順、`README.md` の利用方法。必要に応じ `AGENTS.md` は共通方針への参照のみ追加。既存の議論 Skill と共通ログルールは重複定義しない。
 - `.codex/config.toml` と既存 Agent は原則維持。`docs/plans/` は計画承認後の実際の成果物作成時に使用する。
 
 ## 検証計画

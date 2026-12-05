@@ -13,7 +13,7 @@ REC_ENVが複数のIO_ENVから受け取る描画済みフレームを一意に�
 
 ## Context Pointers
 
-- `../../../docs/requirements/mot-project-overview.md` の「処理と表示」「保存と解析」：JPEG連番、日付、フレーム番号、実行ID、カメラIDの整理案。値の確定ではなく設計入力として参照する。
+- `docs/requirements/mot-project-overview.md` の「処理と表示」「保存と解析」：JPEG連番、日付、フレーム番号、実行ID、カメラIDの整理案。値の確定ではなく設計入力として参照する。
 - `src/common/zenoh_frames.py`：既存の固定フレームQuery/Queryable PoCのヘッダー（`id`、`generation`、`size`、`sha256`）。描画済み連続フレームのメタデータ契約とは用途が異なる。
 - Issue #16: IO_ENVの最新フレームをZenohで外部提供する仕様。Query/Queryableの最新1枚共有であり、連続記録ストリームを定めていない。https://github.com/n-jun-k2/miohiki/issues/16
 - Issue #15: IO_ENVの最新フレーム保持。https://github.com/n-jun-k2/miohiki/issues/15

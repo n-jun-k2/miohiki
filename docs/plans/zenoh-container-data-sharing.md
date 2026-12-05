@@ -14,7 +14,7 @@
 | 項目 | 提案 | 状態・根拠 |
 |---|---|---|
 | Python バインディング | `eclipse-zenoh==1.10.2` を両サービスの第一候補 | [PyPI 配布情報](https://pypi.org/project/eclipse-zenoh/1.10.2/) は Python 3.8 以上、Linux x86-64 向け CPython 3.9 以降の abi3 wheel を掲載。現行 A（3.12.16）と B（3.9.25）で `uv pip install --dry-run --only-binary :all:` が候補を解決した。実インストール・import・通信は未検証 |
-| 接続 | Zenoh peer mode、TCP、明示的な listen / connect endpoint | 中央 router 不要を第一候補とする。初期構成では Compose のサービス名と固定ポートを使い、multicast 発見への依存を避ける。起動順序・再接続は検証する。[Zenoh deployment](https://zenoh.io../getting-started/deployment/) |
+| 接続 | Zenoh peer mode、TCP、明示的な listen / connect endpoint | 中央 router 不要を第一候補とする。初期構成では Compose のサービス名と固定ポートを使い、multicast 発見への依存を避ける。起動順序・再接続は検証する。[Zenoh deployment](https://zenoh.io/getting-started/deployment/) |
 | データ取得 | Query / Queryable | 双方が自分の画像に対する Queryable を持ち、必要時に相手へ query を送る。公開側アプリの応答処理が必要。これは Pull 型の操作だが RDMA One-Sided READ ではない。[Zenoh の Queryable の説明](https://github.com/eclipse-zenoh/zenoh/blob/main/examples/README.md) |
 | 共有メモリ | 初期検証では無効化を確認 | 最適化の対象外。設定と実際の経路を対象バージョンで確認する |
 | データ形式 | 画像の元バイト列と、サイズ・ハッシュ・画像 ID・世代のメタデータ | 画像をデコードせず完全一致を検証。メタデータと画像の対応は同じ応答内で保つ。具体的なエンコード形式は詳細設計で決める |
