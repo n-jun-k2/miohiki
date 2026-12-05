@@ -8,3 +8,7 @@ Issue #36 を作成。目的はPR内の人間向け文章を原則日本語に�
 ガイドラインとwf-pr SkillにPR差分の人間向け文章を含む日本語方針・例外を明記し、PRテンプレートの英語見出しを日本語化。
 [2026-12-05 13:24:00 UTC] independent-review -> main
 独立レビューでCritical/Warningなし。方針の一貫性、例外範囲、テンプレートの日本語化、記録の整合を確認。`git -c core.whitespace=cr-at-eol diff --check` は通過。通常の `git diff --check` はWindowsのCRLF行末を警告するため、この作業ツリーの改行設定を考慮して実行した。
+[2026-12-05 13:27:01 UTC] main -> PR
+commit 834ece312ff988e9c9c13afb91c93ab3991501c5 をpushし、PR #37を作成。PRメタデータ・本文・差分を照合し、base=main、head=docs/36-pr-japanese、open、競合なしを確認。
+[2026-12-05 13:27:18 UTC] CI -> main
+head SHA 834ece312ff988e9c9c13afb91c93ab3991501c5 の `diff-check` はsuccess。注釈の詳細取得はGitHub連携のURL許可で拒否されたが、check-runの成功結論は取得できた。最終レビューとマージは人間待ち。

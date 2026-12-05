@@ -14,5 +14,7 @@
 
 ## 残作業
 
-- コミット、push、PR作成後にURL・差分・CI状態を確認してIssueと作業記録を更新する。
+- PR #37: https://github.com/n-jun-k2/miohiki/pull/37
+- commit: `834ece312ff988e9c9c13afb91c93ab3991501c5`
+- PR本文・差分・base/headを作成後に照合。競合なし、CI `diff-check` 成功。
 - PRの最終レビューとマージは人間に委ねる。
