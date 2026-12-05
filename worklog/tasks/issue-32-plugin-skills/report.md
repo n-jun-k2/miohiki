@@ -13,7 +13,7 @@
 
 ## 検証
 
-- Python 3.12 DockerでMarketplace JSONとconfig TOMLをparse。両方有効化、固定ref、デフォルトインストール指定を確認。
+- Marketplace JSONとconfig TOMLは当時Python 3.12 Dockerでparseしたが、ホスト上で適用される設定のため、現行方針では設定・構文確認ともホスト上で完結させる。Dockerの利用対象はPython等の開発環境・依存関係と開発用ソースコードの確認に限る。
 - `citation-verification`スクリプトのPython構文と`--help`確認は前段で成功。外部API照会・公開書誌の実照合なし。
 - 独立レビュー: Criticalなし。Research Agent Skillsが283個を含むこと、cacheがユーザー領域に保存されること、プロジェクト設定はtrusted projectで有効になることを明記するWarningを案内と計画に反映。
 - `git diff --check`で今回の対象ファイルに空白エラーなし（CRLF設定の警告のみ）。

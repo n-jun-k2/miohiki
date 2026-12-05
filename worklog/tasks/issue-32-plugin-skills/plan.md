@@ -16,7 +16,7 @@ Superpowersはbrainstorming/plan/TDD/review等が既存wf系と部分的に重�
 
 ## 完了条件・確認
 
-- Marketplace JSONとTOMLをPython 3.12 Dockerコンテナでparseし、2つの名前・固定ref・enabled=true・INSTALLED_BY_DEFAULTを確認。
+- Marketplace JSONとTOMLをホスト上で構文確認し、2つの名前・固定ref・enabled=true・INSTALLED_BY_DEFAULTを確認する。MarketplaceやCodexプロジェクト設定はホスト上で適用される設定のため、設定と確認はホスト上で完結し、Dockerコンテナを起動しない。Dockerを使うのはPython等の開発環境・依存関係および開発用ソースコードの確認に限る。
 - `AGENTS.md`に優先順位と個別Skill選択・権限確認を記載し、READMEに適用範囲、更新手順、キャッシュの保存先と限界を記載。
 - 既存citation-verificationのvendoredコピーが存在しないことを確認。
 - 独立レビューでCriticalなし。Warningは計画/案内で対処済み。
