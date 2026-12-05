@@ -119,6 +119,10 @@ done
 
 Issue、ブランチ、PR の手順は `$wf-issue`、`$wf-branch`、`$wf-pr` を利用し、Git 操作の詳細は [Git ワークフロー](.codex/guidelines/git-workflow.md) を参照してください。PR 作成前の独立レビューに加え、作成後に差分・本文・CI などを自己レビューします。PR の最終承認とマージは人間が行います。
 
+Research Agent Skillsには文献の書誌情報を照合する `citation-verification` が含まれます。外部APIへ公開書誌メタデータを送るため、実行前にタスク単位の許可を確認してください。原稿・非公開情報は入力せず、`.bib` を書き換える `--annotate` は使いません。詳細はプラグイン同梱Skillの説明を参照してください。
+
+このプロジェクト用のPlugin Marketplaceは `.agents/plugins/marketplace.json` で管理し、Superpowers v7.0.2とResearch Agent Skills v1.2.0を登録しています。`.codex/config.toml`でこのプロジェクト内の両Pluginを有効化しています。初回はCodexアプリを再起動してMarketplaceを再読み込みしてください。自動反映されない場合はPlugins Directoryで「Miohiki Project Plugins」を開き、各Pluginをインストールしてください。この設定は信頼済みプロジェクトのCodexでの有効化を指定します。プラグインのキャッシュ自体はユーザー領域に保存され、ファイルアクセスをプロジェクト内に制限するサンドボックス設定ではありません。既存のAGENTS.mdと承認・Git・worklog規則が優先します。
+
 新しい作業では `main` に切り替えて `git pull --ff-only` で最新化し、そこから作業ブランチを作ります。先に変更した場合は対象を確認して stash に退避し、ブランチ作成後に復元・確認します。既存の変更や stash は保全します。
 
 ## Codex での進め方

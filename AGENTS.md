@@ -13,7 +13,10 @@
 - 変更に適したテストや動作確認を実施し、実施できなかった場合はその旨を報告する。
 - 単体テストは `agent_log/unit-test-policy.md` の pytest・ケース定義・各サービスでの実行方針に従う。
 - コードの設計・計画・実装・テスト・レビュー前に `.codex/guidelines/coding-standards.md` を読み、適用する。
-- リポジトリ内の編集とGit操作はプロジェクトディレクトリで行う。コンテナ内のビルド・実行・依存解決・テストはWSL2経由でDocker Engineを使う。ホストOSへの開発ツール導入やシステム設定変更はプロジェクト内変更と区別し、承認条件は `.codex/guidelines/approval.md` に従う。Docker/WSLが使えない場合はコンテナ依存の作業だけを止め、独立した調査・編集・Git操作を続ける。
+- リポジトリ内の編集とGit操作はプロジェクトディレクトリで行う。Python等の開発環境・依存関係と開発用ソースコードのビルド・実行・テストは、WSL2経由でDocker Engineを使ったコンテナ内で行う。Docker/WSLが使えない場合は、それらコンテナを必要とする開発作業だけを止め、独立した調査・編集・Git操作を続ける。
+- `.agents/`・`.codex/` 配下を含む、Codex/Agentの指示・Plugin・Skill・Marketplace・プロジェクト設定などホスト上で適用される設定は、ホスト上で編集・設定・確認まで完結させる。YAML・JSON・TOML等の構文・スキーマ確認も、ホスト設定の一部としてホスト上で行い、Dockerコンテナを起動しない。これらの確認のための開発ツール導入も行わず、利用可能なホスト標準機能や既存ツールを使う。ホストOSへの開発ツール導入やシステム設定変更が必要な場合は、プロジェクト内変更と区別し、承認条件は `.codex/guidelines/approval.md` に従う。
+- Windows上のCodexからWSL/Docker Engineを使う操作は、PowerShellのサンドボックス外承認付き実行経路（`require_escalated`）から `wsl --exec docker ...` として実行する。通常のサンドボックス内から `wsl` を起動しない。`Wsl/E_ACCESSDENIED` が出た場合はWSL停止と決めつけず、同じ操作を承認済み経路で確認する。WSL UbuntuはDocker CLI/Engine操作に限って使用する。
+- repo-local Marketplace は `.agents/plugins/marketplace.json`、プロジェクト内有効化は `.codex/config.toml` で管理する。導入PluginのSkillsは既存の承認・Git・worklog・テスト・Docker方針を上書きしない。Superpowersは必要な補助手順だけ利用し、Research Agent Skillsの多数の同梱Skillも要求に合うものだけ個別に選ぶ。選んだSkillのライセンス、依存、ネットワーク、ファイル変更を確認してから使う。Plugin導入はそれらの操作を包括承認しない。
 - 会話やドキュメントは、特段の指定がなければ日本語で記述する。
 - Git・GitHub 操作は `.codex/guidelines/git-workflow.md` の共通ルールに従う。
 - 権限・認証・環境等で操作が失敗した場合は、停止箇所と状況に合う手動 CLI・確認方法・再開点を案内する。詳細は Git ワークフローを参照する。
