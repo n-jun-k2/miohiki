@@ -1,0 +1,10 @@
+[2026-12-05 13:21:41 UTC] main -> Issue
+Issue #36 を作成。目的はPR内の人間向け文章を原則日本語にする方針の明文化。
+[2026-12-05 13:22:35 UTC] main -> branch
+プライマリ作業ツリーには別作業の未コミット変更があるため保持。origin/main を取得し、55c9bf0 を基点に docs/36-pr-japanese worktree を作成。
+[2026-12-05 13:22:35 UTC] main -> plan
+変更対象を git-workflow.md、wf-pr/SKILL.md、pull_request_template.md に限定。文書のみのためDocker検証は不要。独立レビューとPR手順を予定。
+[2026-12-05 13:24:00 UTC] implementation -> main
+ガイドラインとwf-pr SkillにPR差分の人間向け文章を含む日本語方針・例外を明記し、PRテンプレートの英語見出しを日本語化。
+[2026-12-05 13:24:00 UTC] independent-review -> main
+独立レビューでCritical/Warningなし。方針の一貫性、例外範囲、テンプレートの日本語化、記録の整合を確認。`git -c core.whitespace=cr-at-eol diff --check` は通過。通常の `git diff --check` はWindowsのCRLF行末を警告するため、この作業ツリーの改行設定を考慮して実行した。
