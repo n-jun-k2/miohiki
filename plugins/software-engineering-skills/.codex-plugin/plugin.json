@@ -1,0 +1,6 @@
+{
+  "name": "software-engineering-skills",
+  "version": "1.0.0",
+  "description": "Project discovery and requirements engineering skills adapted for the miohiki project.",
+  "skills": "./skills/"
+}
