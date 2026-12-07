@@ -15,3 +15,6 @@ task.mdの複製、planの配置先修正、テンプレートの直接編集禁
 
 [2026-12-07 22:07:14] メイン -> PR前レビュー
 コミット候補 `23aad69` の全差分を独立レビュー。Critical/Warningなし、worktree clean。未検証事項と未達のDone When 7/8は記録上も未チェックで維持。
+
+[2026-12-07] メイン -> PR/CI
+PR #39 を作成。ブランチ `feature/38-software-engineering-skills`、作成時 head `901981b`、base `main`。PR はオープンで、GitHub の `diff-check` が成功、最新確認時に競合なし・マージ可能。PR のファイル一覧は作業ブランチの20ファイルと一致。TOML parserによる構文検証とデスクトップアプリでの Plugin/Skill 読込は未確認。レビューとマージは人間の判断待ち。

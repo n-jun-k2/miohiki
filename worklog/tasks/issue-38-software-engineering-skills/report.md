@@ -13,6 +13,8 @@ Software-Engineering-Skills v1.0.0 から `project-discovery` と `requirements-
 - サンプル入力を用いた要件定義フローの机上確認: [sample-flow.md](sample-flow.md)。数値やルールを捏造せず、未決事項を保持することを確認。
 - Codex デスクトップアプリは初回案内画面を表示している。Plugins Directory での一覧表示とSkillロードは未確認であり、アプリ再起動/Marketplace再読込後の確認が必要。確認前は未達とする。
 
-## 残課題
+## PR と残課題
 
-独立再レビューとPR前コミットレビューはいずれも Critical/Warning なし。残りは TOML parserによる構文検証、PR/CI、デスクトップアプリの読込確認。Issue の Done When 7 はアプリ確認を含むため未達として保持する。
+独立再レビューとPR前コミットレビューはいずれも Critical/Warning なし。PR [#39](https://github.com/n-jun-k2/miohiki/pull/39) は作成済みで、最終確認時点でオープン、競合なし、`diff-check` は成功。PRの最終レビューとマージは人間の判断待ち。
+
+TOML parserによる構文検証とデスクトップアプリ上のMarketplace表示・Skillロードは未確認。Issue の Done When 7 はアプリ確認を含むため未達として維持する。アプリを再起動して Plugins Directory から導入確認する必要がある。
