@@ -51,7 +51,7 @@ class FakeCapture:
         """
         return self.fps
 
-    def read(self) -> tuple[bool, bytes | None]:
+    def read(self) -> tuple[bool, bytearray | None]:
         """次のフレームを返す。
 
         Args:
@@ -63,7 +63,7 @@ class FakeCapture:
         if self.read_index >= len(self.frames):
             return False, None
 
-        frame = self.frames[self.read_index]
+        frame = bytearray(self.frames[self.read_index])
         self.read_index += 1
         return True, frame
 
@@ -97,7 +97,7 @@ class FakeOpenCv:
         self.capture = capture
         self.keys = keys
         self.video_paths: list[str] = []
-        self.displayed_frames: list[bytes] = []
+        self.displayed_frames: list[bytearray] = []
         self.wait_delays: list[int] = []
         self.windows_destroyed = False
 
@@ -113,7 +113,7 @@ class FakeOpenCv:
         self.video_paths.append(video_path)
         return self.capture
 
-    def imshow(self, window_name: str, frame: bytes) -> None:
+    def imshow(self, window_name: str, frame: bytearray) -> None:
         """表示対象のフレームを記録する。
 
         Args:
@@ -220,16 +220,20 @@ def test_run_video(
     monkeypatch.setattr(io_main.time, "perf_counter", FakeClock(timestamps))
 
     if error is None:
-        io_main.run_video("video.mp4")
+        frame_store = io_main.LatestFrameStore()
+        io_main.run_video("video.mp4", frame_store)
     else:
+        frame_store = io_main.LatestFrameStore()
         with pytest.raises(OSError, match=error):
-            io_main.run_video("video.mp4")
+            io_main.run_video("video.mp4", frame_store)
 
     assert fake_cv2.video_paths == ["video.mp4"], case
     assert len(fake_cv2.displayed_frames) == display_count, case
     assert fake_cv2.wait_delays == [40] * display_count, case
     assert capture.released, case
     assert fake_cv2.windows_destroyed, case
+    expected_latest_frame = bytearray(frames[display_count - 1]) if display_count else None
+    assert frame_store.get_latest() == expected_latest_frame, case
 
 
 fps_cases = [
@@ -298,35 +302,42 @@ def test_display_frames_subtracts_processing_time(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
     monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.2]))
 
-    io_main.display_frames(capture, frame_delay_ms=40)
+    io_main.display_frames(capture, frame_delay_ms=40, frame_store=io_main.LatestFrameStore())
 
     assert fake_cv2.wait_delays == [25]
     assert fake_cv2.displayed_frames == [b"frame-1"]
 
 
 main_cases = [
-    ("正常系：環境変数の動画を表示", "video.mp4", True, 0),
-    ("異常系：動画パス未指定", "", True, 2),
-    ("異常系：動画を開けない", "video.mp4", False, 1),
+    ("正常系：共有ストアへフレームを保存", "video.mp4", True, 0, True),
+    ("正常系：ストア未指定でも実行", "video.mp4", True, 0, False),
+    ("異常系：動画パス未指定", "", True, 2, True),
+    ("異常系：動画を開けない", "video.mp4", False, 1, True),
 ]
 
 
-@pytest.mark.parametrize("case,video_path,opened,expected_exit_code", main_cases, ids=[case[0] for case in main_cases])
+@pytest.mark.parametrize(
+    "case,video_path,opened,expected_exit_code,inject_frame_store",
+    main_cases,
+    ids=[case[0] for case in main_cases],
+)
 def test_main_exit_code(
     case: str,
     video_path: str,
     opened: bool,
     expected_exit_code: int,
+    inject_frame_store: bool,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """環境変数の指定に応じたエントリーポイントの終了コードを確認する。
+    """環境変数と共有ストア指定に応じたエントリーポイントを確認する。
 
     Args:
         case: テストケース名。
         video_path: 環境変数に設定する動画パス。
         opened: Captureが開けるかどうか。
         expected_exit_code: 期待する終了コード。
+        inject_frame_store: 呼び出し側のストアを渡すかどうか。
         monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
         caplog: エラー出力を確認するpytest fixture。
 
@@ -338,7 +349,15 @@ def test_main_exit_code(
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
 
-    assert io_main.main() == expected_exit_code, case
+    if inject_frame_store:
+        frame_store = io_main.LatestFrameStore()
+        exit_code = io_main.main(frame_store)
+        expected_latest_frame = bytearray(b"frame-1") if expected_exit_code == 0 else None
+        assert frame_store.get_latest() == expected_latest_frame, case
+    else:
+        exit_code = io_main.main()
+
+    assert exit_code == expected_exit_code, case
     if expected_exit_code == 1:
         assert "動画を開けません" in caplog.text, case
     if expected_exit_code == 2:
