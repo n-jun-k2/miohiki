@@ -30,3 +30,10 @@ PR #44を作成。base main、head feature/14-usb-camera、初回HEAD 3b200bc3a6
 
 [2026-12-08 21:29 JST] MAIN -> 作業記録
 report.mdにPRのbase/head、open/mergeable状態、最新確認時CI成功を記録。
+
+[2026-12-09 01:00 JST] USER -> MAIN
+ユーザーから入力分岐の深いネストを解消し、単体テストしやすく再構成するよう依頼。既存PR #44の作業ブランチを継続し、関連Issueの範囲内で対応。
+
+[2026-12-09 01:00 JST] MAIN -> 実装・テスト
+`resolve_input_source()`へ環境設定の正規化と検証を抽出し、動画パスまたはカメラIDを返す純粋関数に変更。`main()`の入力方式分岐とネストしたID検証を除去し、設定エラーとCaptureエラーを個別に処理。入力元別のCaptureエラー文を関数化。動画/カメラ設定の正常系・異常系6ケースをパラメータテストに追加。
+WSL2 Dockerのio-envイメージをソースから再ビルド。pytest collect 34件、pytest -v 34 passed（Python 3.12.16 / pytest 8.4.2）。独立レビューはCritical/Warningなし。report.mdとfindings.mdを同期。

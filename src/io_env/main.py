@@ -81,14 +81,12 @@ def display_frames(
 
 def run_capture(
     input_source: str | int,
-    open_error_message: str,
     frame_store: LatestFrameStore,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
     Args:
         input_source: 動画ファイルのパス、またはOpenCVのカメラID。
-        open_error_message: Captureを開けない場合に送出するエラーメッセージ。
         frame_store: 取得フレームを保持し、他の処理と共有するストア。
 
     Returns:
@@ -100,7 +98,7 @@ def run_capture(
     capture = cv2.VideoCapture(input_source)
     try:
         if not capture.isOpened():
-            raise OSError(open_error_message)
+            raise OSError(get_capture_error_message(input_source))
 
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_delay_ms = get_frame_delay_ms(fps)
@@ -108,6 +106,20 @@ def run_capture(
     finally:
         capture.release()
         cv2.destroyAllWindows()
+
+
+def get_capture_error_message(input_source: str | int) -> str:
+    """入力元に応じてCaptureを開けない場合のメッセージを返す。
+
+    Args:
+        input_source: 動画ファイルのパス、またはOpenCVのカメラID。
+
+    Returns:
+        入力元を特定できる日本語のエラーメッセージ。
+    """
+    if isinstance(input_source, int):
+        return f"カメラを開けません (ID: {input_source})"
+    return f"動画を開けません: {input_source}"
 
 
 def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
@@ -123,7 +135,7 @@ def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 動画ファイルを開けない場合。
     """
-    run_capture(video_path, f"動画を開けません: {video_path}", frame_store)
+    run_capture(video_path, frame_store)
 
 
 def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
@@ -139,7 +151,42 @@ def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 指定したカメラを開けない場合。
     """
-    run_capture(camera_id, f"カメラを開けません (ID: {camera_id})", frame_store)
+    run_capture(camera_id, frame_store)
+
+
+def resolve_input_source(input_mode: str, video_path: str, camera_id_text: str) -> str | int:
+    """入力設定からOpenCVへ渡す動画パスまたはカメラIDを解決する。
+
+    Args:
+        input_mode: `video`または`camera`。
+        video_path: 動画入力時に使うファイルパス。
+        camera_id_text: カメラ入力時に使うIDの文字列。
+
+    Returns:
+        OpenCVに渡す動画パスまたは0以上のカメラID。
+
+    Raises:
+        ValueError: 入力方式または対応する設定値が不正な場合。
+    """
+    normalized_mode = input_mode.strip().lower()
+    if normalized_mode == "video":
+        normalized_video_path = video_path.strip()
+        if not normalized_video_path:
+            raise ValueError("VIDEO_PATHを指定してください")
+        return normalized_video_path
+
+    if normalized_mode == "camera":
+        normalized_camera_id = camera_id_text.strip()
+        error_message = f"CAMERA_IDは0以上の整数を指定してください: {normalized_camera_id}"
+        try:
+            camera_id = int(normalized_camera_id)
+        except ValueError as error:
+            raise ValueError(error_message) from error
+        if camera_id < 0:
+            raise ValueError(error_message)
+        return camera_id
+
+    raise ValueError(f"INPUT_SOURCEはvideoまたはcameraを指定してください: {normalized_mode}")
 
 
 def main(frame_store: LatestFrameStore | None = None) -> int:
@@ -151,33 +198,21 @@ def main(frame_store: LatestFrameStore | None = None) -> int:
     Returns:
         正常終了時は0、入力設定が不正な場合は2、入力を開けない場合は1。
     """
-    input_mode = os.environ.get("INPUT_SOURCE", "video").strip().lower()
+    try:
+        input_source = resolve_input_source(
+            os.environ.get("INPUT_SOURCE", "video"),
+            os.environ.get("VIDEO_PATH", ""),
+            os.environ.get("CAMERA_ID", "0"),
+        )
+    except ValueError as error:
+        LOGGER.error("%s", error)
+        return 2
+
     if frame_store is None:
         frame_store = LatestFrameStore()
 
     try:
-        if input_mode == "video":
-            video_path = os.environ.get("VIDEO_PATH", "").strip()
-            if not video_path:
-                LOGGER.error("VIDEO_PATHを指定してください")
-                return 2
-            run_video(video_path, frame_store)
-        elif input_mode == "camera":
-            camera_id_text = os.environ.get("CAMERA_ID", "0").strip()
-            try:
-                camera_id = int(camera_id_text)
-            except ValueError:
-                LOGGER.error("CAMERA_IDは0以上の整数を指定してください: %s", camera_id_text)
-                return 2
-
-            if camera_id < 0:
-                LOGGER.error("CAMERA_IDは0以上の整数を指定してください: %s", camera_id_text)
-                return 2
-
-            run_camera(camera_id, frame_store)
-        else:
-            LOGGER.error("INPUT_SOURCEはvideoまたはcameraを指定してください: %s", input_mode)
-            return 2
+        run_capture(input_source, frame_store)
     except OSError as error:
         LOGGER.error("%s", error)
         return 1

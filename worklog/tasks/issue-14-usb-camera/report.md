@@ -19,11 +19,18 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 - `compose.usb-camera.yaml`で`/dev/videoN`をカメラ用起動時だけread/writeで渡す。通常のComposeにはデバイス割当を加えず、`privileged`も使わない。
 - READMEに入力切替とusbipd-win、WSL2のデバイス確認、Compose override起動、切断手順を追加。
 
+### 入力分岐のテスト容易性改善
+
+- `resolve_input_source()`へ環境設定の正規化・入力検証を分離し、動画パスまたは整数カメラIDを返す純粋関数にした。
+- `main()`は設定解決とCapture実行に分かれ、深い条件分岐を除去。設定エラーは終了コード2、Captureエラーは1として処理する。
+- Capture失敗時のメッセージ生成を`get_capture_error_message()`へ分離し、入力元に応じたエラー表示を維持。
+- 動画・カメラ設定の正常系と空パス・不正ID・負数・未知入力方式の6ケースを、関数単体で検証できるよう追加。
+
 ## 検証
 
 - WSL2 Ubuntu 26.04のDocker Engineで`io-env`をビルド成功。
-- pytestの収集: 28件。
-- pytest実行: 28件すべて成功（Python 3.12.16、pytest 8.4.2）。動画入力の既存テストとカメラ入力の成功/失敗、ID設定、不正設定を含む。
+- pytestの収集: リファクタリング後34件。
+- pytest実行: 34件すべて成功（Python 3.12.16、pytest 8.4.2）。既存の動画・カメラ動作に加え、入力設定解決の6ケースを含む。
 - `docker compose ... -f compose.usb-camera.yaml config`でdevice mappingが`/dev/video0`から同一パスへread/writeとして解決され、入力設定がcameraになることを確認。
 - `git -c core.whitespace=cr-at-eol diff --check`成功。
 
@@ -47,4 +54,4 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 
 ## 独立レビュー
 
-初回レビューでCriticalなし。READMEにカメラ表示の終了操作が不足、`lsusb`が必須手順に見えるとのWarning 2件を受領し、`q`終了と`usbipd detach`の順序を明記、`lsusb`を任意診断へ変更した。独立した再レビューで2件とも解消、新たな指摘なしを確認。Compose overrideのread/write制限、video既定、Camera IDと共通Capture経路に指摘なし。実機未検証は継続。
+初回レビューでCriticalなし。READMEにカメラ表示の終了操作が不足、`lsusb`が必須手順に見えるとのWarning 2件を受領し、`q`終了と`usbipd detach`の順序を明記、`lsusb`を任意診断へ変更した。独立した再レビューで2件とも解消、新たな指摘なしを確認。今回の入力設定リファクタリングも独立レビューでCritical/Warningなし。Compose overrideのread/write制限、video既定、Camera IDと共通Capture経路に指摘なし。実機未検証は継続。

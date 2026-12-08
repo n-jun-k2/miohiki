@@ -511,3 +511,48 @@ def test_main_rejects_unknown_input_source(
     assert exit_code == 2
     assert fake_cv2.input_sources == []
     assert "INPUT_SOURCE" in caplog.text
+
+
+input_source_cases = [
+    ("正常系：動画パスの前後空白を除いて解決", " video ", " video.mp4 ", "0", "video.mp4", None),
+    ("正常系：カメラIDを整数に変換", "camera", "", " 2 ", 2, None),
+    ("異常系：動画パスが空", "video", "  ", "0", None, "VIDEO_PATH"),
+    ("異常系：カメラIDが整数ではない", "camera", "", "invalid", None, "CAMERA_ID"),
+    ("異常系：カメラIDが負数", "camera", "", "-1", None, "CAMERA_ID"),
+    ("異常系：未対応の入力方式", "microphone", "", "0", None, "INPUT_SOURCE"),
+]
+
+
+@pytest.mark.parametrize(
+    "case,input_mode,video_path,camera_id_text,expected_source,error_setting",
+    input_source_cases,
+    ids=[case[0] for case in input_source_cases],
+)
+def test_resolve_input_source(
+    case: str,
+    input_mode: str,
+    video_path: str,
+    camera_id_text: str,
+    expected_source: str | int | None,
+    error_setting: str | None,
+) -> None:
+    """入力設定をOpenCV用のパスまたは整数IDへ変換する。異常設定も検証する。
+
+    Args:
+        case: テストケース名。
+        input_mode: 入力方式の設定。
+        video_path: 動画パスの設定。
+        camera_id_text: カメラIDの設定文字列。
+        expected_source: 正常系で期待する入力元。
+        error_setting: 異常系でエラーに含まれる設定名。正常系ではNone。
+
+    Returns:
+        なし。
+    """
+    if error_setting is not None:
+        with pytest.raises(ValueError) as error_info:
+            io_main.resolve_input_source(input_mode, video_path, camera_id_text)
+        assert error_setting in str(error_info.value), case
+        return
+
+    assert io_main.resolve_input_source(input_mode, video_path, camera_id_text) == expected_source, case
