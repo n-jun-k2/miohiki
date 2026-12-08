@@ -29,8 +29,8 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 
 ## PR
 
-- [PR #44](https://github.com/n-jun-k2/miohiki/pull/44) を作成。base `main`、head `feature/14-usb-camera`、初回HEAD `3b200bc3a6b7333cdc35c06310b31a04f8961452`。
-- PRはopen、mergeable。初回HEADのGitHub Actions `PR diff check` はsuccess。
+- [PR #44](https://github.com/n-jun-k2/miohiki/pull/44) を作成。base `main`（`a303532b9a93e42386c2fd6355c0adeb2709a6a9`）、head `feature/14-usb-camera`（確認時HEAD `431d1a43026ae0dc2c29f043cc5baba5c3d65e40`）。
+- PRはopen、mergeable。確認時HEADのGitHub Actions `PR diff check`（run 45）はsuccess。
 - Issue #14のDone Whenは6項目達成、実機確認のみ未達。Issue本文のチェックを同期し、実機完了前に閉じないようPRでは`Refs #14`を使用。
 - PRの最終レビューとマージは人間に委ねる。
 

@@ -24,3 +24,9 @@ PR #44を作成。base main、head feature/14-usb-camera、初回HEAD 3b200bc3a6
 
 [2026-12-08 21:28 JST] MAIN -> 作業記録
 初回検証・レビュー結果とPR/Issue状態をreport.md、findings.md、task.mdへ同期。作業記録を含むdocs commitを追加してPRへ反映し、そのHEADで再度CIを確認する。
+
+[2026-12-08 21:29 JST] MAIN -> PR #44
+作業記録commit 431d1a43026ae0dc2c29f043cc5baba5c3d65e40をpushし、PR metadata/diff self-reviewでbase main a303532、head feature/14-usb-camera、mergeable=true、state=open、本文Refs #14と11対象ファイルを確認。最新HEADのGitHub Actions PR diff check run 45はsuccess。
+
+[2026-12-08 21:29 JST] MAIN -> 作業記録
+report.mdにPRのbase/head、open/mergeable状態、最新確認時CI成功を記録。
