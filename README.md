@@ -107,6 +107,7 @@ done
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
 - [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
 - [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
+- [MOT 要件定義書（現行状態）](docs/requirements/mot-requirements.md)：機能要件・非機能要件・受け入れ条件と未決事項
 - [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
 - [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
 - [複数タスクの一括Issue化](worklog/batches/README.md)：候補、承認、再開の記録形式
@@ -144,7 +145,7 @@ IO_ENV について、映像取得・表示・保存の要件を整理してく�
 カメラは1台以上、Linux コンテナで OpenCV を使います。
 ```
 
-既存の Markdown ファイルを議題として渡すこともできます。承認済みの方針は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) にまとめています。
+既存の Markdown ファイルを議題として渡すこともできます。現行の要件は [MOT 要件定義書](docs/requirements/mot-requirements.md)、背景を含む要件の検討事項は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) を参照してください。
 
 ### 技術を調査・議論する
 
