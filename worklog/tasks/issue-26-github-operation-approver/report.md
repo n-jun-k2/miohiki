@@ -25,3 +25,7 @@
 - PR #29を作成: https://github.com/n-jun-k2/miohiki/pull/29 （base `main`、head `chore/26-github-operation-approver`、commit `1e33bec358954dd35c67e27bde2b124037537309`）。タイトル・本文は日本語。状態はopen、mergeable clean。
 - PR作成後の読み取り確認で、タイトル・本文・base/head・変更ファイルを自己確認。GitHub Actions `diff-check` はsuccess（run `46787196086`、job `143140102437`）。
 - Issue本文のDone When同期は対象外のまま。PRはIssueを自動クローズしない `Refs #26` とし、人間のレビュー・マージ待ち。
+
+## 2026-12-08 状態同期
+
+PR #29 は main にマージ済みであることを確認した。Issue #26 の Done When を GitHub 上で全項目達成に同期し、Issue を completed としてクローズした。上記の「open」「レビュー待ち」は作成当時の状態記録である。

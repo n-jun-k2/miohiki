@@ -25,3 +25,7 @@ Issue #30はユーザーの明示的な起票指示で作成した。作成時�
 - 記録更新後head `ee2841a27d99d51611c7a246bb93c1017dddd51e` でも、PRメタデータ・全差分パス・CIを独立確認した。GitHub差分の22ファイルはローカル差分と一致し、PRはopen/mergeable、PR-triggered `PR diff check` はsuccess。
 - この記録更新自体は文書のみ。push後の最新head/CIはGitHub上で再確認し、その最終状態は完了報告に示す。
 - Issue #26はOpenのままだが関連Skillは最新mainに存在する。Issue #26のクローズは本Issueの範囲外。
+
+## 2026-12-08 状態同期
+
+PR #31 は main にマージ済み。独立レビュー、ドライラン、Issue起票・再開フローとPR作成の記録を照合し、Done When 7項目を達成として同期した。GitHub Issue #30 のチェック欄を全件達成に更新し、completed としてクローズした。上記のPR状態・Issue #26のopen記録は作成当時の履歴である。
