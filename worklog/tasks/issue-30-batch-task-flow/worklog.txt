@@ -18,3 +18,6 @@ PR #31 を作成（base `main`、head `chore/30-task-batch-flow`）。PR情報�
 
 [2026-12-02 11:48:59] assistant -> PR
 head `ee2841a` のPR情報・GitHub patch path一覧・CIを各操作の独立ALLOW後に確認。22ファイルがローカル差分と一致、PRはopen/mergeable、CI success。報告書に結果を同期し、最終記録コミット後のhead/CIを再確認する。
+
+[2026-12-08 13:33:20 JST] メイン -> GitHub
+PR #31 のマージ済み履歴、ドライラン、レビュー記録を再確認。Done When 7項目を達成として task.md と GitHub Issue に同期し、Issue #30 を completed としてクローズ。
