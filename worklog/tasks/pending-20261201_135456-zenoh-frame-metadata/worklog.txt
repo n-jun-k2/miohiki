@@ -1,0 +1,12 @@
+[2026-12-01 13:54:56] user -> assistant
+Zenoh経由で記録する際のメタ情報を設計するタスクを追加する依頼。REC_ENVとは分けた上流の契約設計Issue案として作成。
+
+[2026-12-01 13:54:56] assistant -> worklog
+関連Issue検索（open/closed）でZenohフレームメタデータ契約の重複なし。REC_ENV案をContext Pointerに含め、Issue #16は変更しない方針。
+
+[2026-12-01 13:55:00] assistant -> GitHub
+github_create_issue でIssue作成を試行したが、ツール結果は user rejected MCP tool call。起票なし。issue-body.mdを保持し、再開点は同ファイルを使ったGitHub Issue作成。
+
+
+[2026-12-01 14:13:00] assistant -> GitHub
+時計同期・誤差のInfo指摘を反映し、Issue #18（https://github.com/n-jun-k2/miohiki/issues/18）を作成。後続Publisher #19、REC_ENV #20とリンク。
