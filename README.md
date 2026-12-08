@@ -107,6 +107,7 @@ done
 - [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
 - [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
 - [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
+- [MOT 要件定義書（現行状態）](docs/requirements/mot-requirements.md)：機能要件・非機能要件・受け入れ条件と未決事項
 - [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
 - [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
 - [複数タスクの一括Issue化](worklog/batches/README.md)：候補、承認、再開の記録形式
@@ -121,7 +122,7 @@ Issue、ブランチ、PR の手順は `$wf-issue`、`$wf-branch`、`$wf-pr` を
 
 Research Agent Skillsには文献の書誌情報を照合する `citation-verification` が含まれます。外部APIへ公開書誌メタデータを送るため、実行前にタスク単位の許可を確認してください。原稿・非公開情報は入力せず、`.bib` を書き換える `--annotate` は使いません。詳細はプラグイン同梱Skillの説明を参照してください。
 
-このプロジェクト用のPlugin Marketplaceは `.agents/plugins/marketplace.json` で管理し、Superpowers v7.0.2とResearch Agent Skills v1.2.0を登録しています。`.codex/config.toml`でこのプロジェクト内の両Pluginを有効化しています。初回はCodexアプリを再起動してMarketplaceを再読み込みしてください。自動反映されない場合はPlugins Directoryで「Miohiki Project Plugins」を開き、各Pluginをインストールしてください。この設定は信頼済みプロジェクトのCodexでの有効化を指定します。プラグインのキャッシュ自体はユーザー領域に保存され、ファイルアクセスをプロジェクト内に制限するサンドボックス設定ではありません。既存のAGENTS.mdと承認・Git・worklog規則が優先します。
+このプロジェクト用のPlugin Marketplaceは `.agents/plugins/marketplace.json` で管理し、Superpowers v7.0.2、Research Agent Skills v1.2.0、Software-Engineering-Skills v1.0.0 の要件定義関連スキルを登録しています。`.codex/config.toml`でこのプロジェクト内のPluginを有効化しています。Software-Engineering-Skills は上流の MIT ライセンスで、必要な2スキルと参照資料のみを `plugins/software-engineering-skills/` に固定しています。初回はCodexアプリを再起動してMarketplaceを再読み込みしてください。自動反映されない場合はPlugins Directoryで「Miohiki Project Plugins」を開き、各Pluginをインストールしてください。この設定は信頼済みプロジェクトのCodexでの有効化を指定します。プラグインのキャッシュ自体はユーザー領域に保存され、ファイルアクセスをプロジェクト内に制限するサンドボックス設定ではありません。既存のAGENTS.mdと承認・Git・worklog規則が優先します。
 
 新しい作業では `main` に切り替えて `git pull --ff-only` で最新化し、そこから作業ブランチを作ります。先に変更した場合は対象を確認して stash に退避し、ブランチ作成後に復元・確認します。既存の変更や stash は保全します。
 
@@ -136,7 +137,7 @@ codex
 
 ### 要件を整理する
 
-`flow-requirements` は、目的・利用者・対象範囲・機能・受け入れ条件を整理し、専門 Agent にレビューを依頼します。未決定事項はユーザーと確認し、承認前の提案は合意済み要件と区別します。
+`flow-requirements` は、既存情報の確認に `project-discovery`、要件定義書の構造化に `requirements-engineering` を使いながら、目的・利用者・対象範囲・機能・受け入れ条件を整理して専門 Agent にレビューを依頼します。未決定事項はユーザーと確認し、承認前の提案は合意済み要件と区別します。[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、作業中の草案は Issue のタスク作業記録へ、合意済み仕様はレビュー後に `docs/requirements/` へ保存します。
 
 ```text
 $flow-requirements
@@ -144,7 +145,7 @@ IO_ENV について、映像取得・表示・保存の要件を整理してく�
 カメラは1台以上、Linux コンテナで OpenCV を使います。
 ```
 
-既存の Markdown ファイルを議題として渡すこともできます。承認済みの方針は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) にまとめています。
+既存の Markdown ファイルを議題として渡すこともできます。現行の要件は [MOT 要件定義書](docs/requirements/mot-requirements.md)、背景を含む要件の検討事項は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) を参照してください。
 
 ### 技術を調査・議論する
 

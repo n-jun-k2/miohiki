@@ -1,0 +1,20 @@
+[2026-12-07 22:00:00] メイン -> タスク記録
+Issue #38 のローカル控えを旧作業ツリーから新しい専用 worktree に複製。基点は origin/main `abfd38d`、ブランチ `feature/38-software-engineering-skills`。Issue承認後の実行として plan.md を作成。GitHubへの読み書きは未実施。
+
+[2026-12-07 22:00:00] メイン -> 計画
+公式 Codex plugin docs の manifest 説明と候補 v1.0.0 の requirements-engineering の責務を確認。上流 manifest の `skillsPath` + 名称配列は現行標準例の `skills: "./skills/"` と異なるため、必要なスキルだけ vendoring する案を計画。未取得ファイルと依存資料の確認が次工程。
+
+[2026-12-07 22:00:44] メイン -> 実装
+Issue承認後の実装を開始。要件定義関連2 Skillsをプロジェクト内 Plugin として整備し、MIT License と上流情報を保持。ローカル marketplace/config、flow-requirements、要件テンプレート、README、sample-flow.md を更新。草案保存は task worklog、合意後は docs へ保存するよう明示。
+
+[2026-12-07 22:00:44] メイン -> 検証/レビュー
+PowerShell JSON parse とmarketplace/manifest/path assertionsは成功。Python.exeはWindows alias起動で拒否され、Node用TOML packageも見つからず、TOML parser検証未実施。Codex CLI marketplace一覧にはrepo marketplaceが出ず、読込確認にならない。デスクトップアプリは初回案内画面でPlugins Directory未確認。Round 1独立レビューでWarning 3件、Info 2件。
+
+[2026-12-07 22:03:34] メイン -> 再レビュー
+task.mdの複製、planの配置先修正、テンプレートの直接編集禁止と草案/合意後の保存先を修正。Round 2独立レビューでCritical/Warningなし。JSON parse、設定・参照パス、CRLF考慮diff-check、変更対象20ファイルの末尾空白確認が成功。TOML parserとアプリの実ロードは未検証のまま。
+
+[2026-12-07 22:07:14] メイン -> PR前レビュー
+コミット候補 `23aad69` の全差分を独立レビュー。Critical/Warningなし、worktree clean。未検証事項と未達のDone When 7/8は記録上も未チェックで維持。
+
+[2026-12-07] メイン -> PR/CI
+PR #39 を作成。ブランチ `feature/38-software-engineering-skills`、作成時 head `901981b`、base `main`。PR はオープンで、GitHub の `diff-check` が成功、最新確認時に競合なし・マージ可能。PR のファイル一覧は作業ブランチの20ファイルと一致。TOML parserによる構文検証とデスクトップアプリでの Plugin/Skill 読込は未確認。レビューとマージは人間の判断待ち。
