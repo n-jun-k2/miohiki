@@ -36,6 +36,7 @@ IO_ENVに最新フレーム1枚を保持する`LatestFrameStore`を追加した�
 
 ## 後続
 
-- PRとCIの状態をこの報告とworklogへ追記する。
-- #15のレビュー・マージは人間に委ねる。
+- PR [#43](https://github.com/n-jun-k2/miohiki/pull/43) を作成（base `main`、head `feature/15-latest-frame`、HEAD `17c4e04b8519920ce315767dcab22f097260ab19`）。本文は`Closes #15`。
+- PRはオープン、GitHubのmergeable状態は`true`。head commitのcombined CI statusは空で、チェック結果は未報告。
+- #15の最終レビュー・マージは人間に委ねる。
 - ユーザーの最新選択に従い、IO_ENV動作確認用の別Issueは作成していない。
