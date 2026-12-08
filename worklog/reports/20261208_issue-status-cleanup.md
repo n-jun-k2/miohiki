@@ -19,3 +19,8 @@
 ## 状態
 
 Issue #26、#30、#40 はクローズ済み。Issue #14、#15、#16、#17、#19、#20、#32、#38 は未完了項目があるためオープン維持。上記3件以外のIssue本文・状態は更新していない。
+
+## 記録同期PR
+
+- PR: [#42](https://github.com/n-jun-k2/miohiki/pull/42)（base `main`、head `chore/26-issue-status-sync`、作成時HEAD `b60208dcf6dbf4763076175dbff014948f9d6a81`）
+- PRはオープンで、GitHubのmergeable状態は `true`。CI/check status は確認時点で空で、結果は未報告。
