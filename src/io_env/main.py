@@ -1,4 +1,4 @@
-"""IO_ENVの動画入力と表示を行うエントリーポイント。"""
+"""IO_ENVの映像入力と表示を行うエントリーポイント。"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ FALLBACK_FRAME_DELAY_MS = 33
 
 
 def get_frame_delay_ms(fps: float) -> int:
-    """FPSからOpenCVの表示待機時間を計算する。
+    """入力映像のFPSからOpenCVの表示待機時間を計算する。
 
     Args:
         fps: 動画から取得した1秒あたりのフレーム数。
@@ -29,7 +29,7 @@ def get_frame_delay_ms(fps: float) -> int:
     """
     if not math.isfinite(fps) or fps <= 0:
         LOGGER.warning(
-            "動画のFPSが無効なため、30 FPS相当で表示します: %s", fps
+            "入力映像のFPSが無効なため、30 FPS相当で表示します: %s", fps
         )
         return FALLBACK_FRAME_DELAY_MS
 
@@ -79,6 +79,37 @@ def display_frames(
             return
 
 
+def run_capture(
+    input_source: str | int,
+    open_error_message: str,
+    frame_store: LatestFrameStore,
+) -> None:
+    """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
+
+    Args:
+        input_source: 動画ファイルのパス、またはOpenCVのカメラID。
+        open_error_message: Captureを開けない場合に送出するエラーメッセージ。
+        frame_store: 取得フレームを保持し、他の処理と共有するストア。
+
+    Returns:
+        なし。
+
+    Raises:
+        OSError: Captureを開けない場合。
+    """
+    capture = cv2.VideoCapture(input_source)
+    try:
+        if not capture.isOpened():
+            raise OSError(open_error_message)
+
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        frame_delay_ms = get_frame_delay_ms(fps)
+        display_frames(capture, frame_delay_ms, frame_store)
+    finally:
+        capture.release()
+        cv2.destroyAllWindows()
+
+
 def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     """動画ファイルを開き、FPSに合わせて表示する。
 
@@ -92,38 +123,61 @@ def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 動画ファイルを開けない場合。
     """
-    capture = cv2.VideoCapture(video_path)
-    try:
-        if not capture.isOpened():
-            raise OSError(f"動画を開けません: {video_path}")
+    run_capture(video_path, f"動画を開けません: {video_path}", frame_store)
 
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        frame_delay_ms = get_frame_delay_ms(fps)
-        display_frames(capture, frame_delay_ms, frame_store)
-    finally:
-        capture.release()
-        cv2.destroyAllWindows()
+
+def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
+    """指定したOpenCVカメラIDを開き、映像を表示する。
+
+    Args:
+        camera_id: OpenCVが選択するカメラID。
+        frame_store: 取得フレームを保持し、他の処理と共有するストア。
+
+    Returns:
+        なし。
+
+    Raises:
+        OSError: 指定したカメラを開けない場合。
+    """
+    run_capture(camera_id, f"カメラを開けません (ID: {camera_id})", frame_store)
 
 
 def main(frame_store: LatestFrameStore | None = None) -> int:
-    """環境変数の動画パスを使ってIO_ENVを実行する。
+    """環境変数で選んだ動画またはカメラ入力でIO_ENVを実行する。
 
     Args:
         frame_store: 呼び出し元と共有する最新フレームストア。省略時は内部で作成する。
 
     Returns:
-        正常終了時は0、動画パス未指定時は2、動画を開けない場合は1。
+        正常終了時は0、入力設定が不正な場合は2、入力を開けない場合は1。
     """
-    video_path = os.environ.get("VIDEO_PATH", "").strip()
-    if not video_path:
-        LOGGER.error("VIDEO_PATHを指定してください")
-        return 2
-
+    input_mode = os.environ.get("INPUT_SOURCE", "video").strip().lower()
     if frame_store is None:
         frame_store = LatestFrameStore()
 
     try:
-        run_video(video_path, frame_store)
+        if input_mode == "video":
+            video_path = os.environ.get("VIDEO_PATH", "").strip()
+            if not video_path:
+                LOGGER.error("VIDEO_PATHを指定してください")
+                return 2
+            run_video(video_path, frame_store)
+        elif input_mode == "camera":
+            camera_id_text = os.environ.get("CAMERA_ID", "0").strip()
+            try:
+                camera_id = int(camera_id_text)
+            except ValueError:
+                LOGGER.error("CAMERA_IDは0以上の整数を指定してください: %s", camera_id_text)
+                return 2
+
+            if camera_id < 0:
+                LOGGER.error("CAMERA_IDは0以上の整数を指定してください: %s", camera_id_text)
+                return 2
+
+            run_camera(camera_id, frame_store)
+        else:
+            LOGGER.error("INPUT_SOURCEはvideoまたはcameraを指定してください: %s", input_mode)
+            return 2
     except OSError as error:
         LOGGER.error("%s", error)
         return 1

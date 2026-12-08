@@ -1,0 +1,4 @@
+services:
+  io-env:
+    devices:
+      - /dev/video${CAMERA_ID:-0}:/dev/video${CAMERA_ID:-0}:rw
