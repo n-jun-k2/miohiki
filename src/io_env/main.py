@@ -9,6 +9,8 @@ import time
 
 import cv2
 
+from io_env.frame_store import LatestFrameStore
+
 
 LOGGER = logging.getLogger(__name__)
 WINDOW_NAME = "IO_ENV"
@@ -47,12 +49,17 @@ def get_remaining_frame_delay_ms(frame_delay_ms: int, elapsed_ms: float) -> int:
     return max(1, math.ceil(frame_delay_ms - elapsed_ms))
 
 
-def display_frames(capture: cv2.VideoCapture, frame_delay_ms: int) -> None:
+def display_frames(
+    capture: cv2.VideoCapture,
+    frame_delay_ms: int,
+    frame_store: LatestFrameStore,
+) -> None:
     """Captureからフレームを読み、ウィンドウに表示する。
 
     Args:
         capture: 開かれたOpenCVの動画Capture。
         frame_delay_ms: フレーム間の待機時間（ミリ秒）。
+        frame_store: 最新フレームを保持するストア。
 
     Returns:
         なし。
@@ -63,6 +70,7 @@ def display_frames(capture: cv2.VideoCapture, frame_delay_ms: int) -> None:
         if not has_frame:
             return
 
+        frame_store.update(frame)
         cv2.imshow(WINDOW_NAME, frame)
         elapsed_ms = (time.perf_counter() - frame_started_at) * 1000
         remaining_delay_ms = get_remaining_frame_delay_ms(frame_delay_ms, elapsed_ms)
@@ -71,11 +79,12 @@ def display_frames(capture: cv2.VideoCapture, frame_delay_ms: int) -> None:
             return
 
 
-def run_video(video_path: str) -> None:
+def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     """動画ファイルを開き、FPSに合わせて表示する。
 
     Args:
         video_path: コンテナ内から参照する動画ファイルのパス。
+        frame_store: 取得フレームを保持し、他の処理と共有するストア。
 
     Returns:
         なし。
@@ -90,17 +99,17 @@ def run_video(video_path: str) -> None:
 
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_delay_ms = get_frame_delay_ms(fps)
-        display_frames(capture, frame_delay_ms)
+        display_frames(capture, frame_delay_ms, frame_store)
     finally:
         capture.release()
         cv2.destroyAllWindows()
 
 
-def main() -> int:
+def main(frame_store: LatestFrameStore | None = None) -> int:
     """環境変数の動画パスを使ってIO_ENVを実行する。
 
     Args:
-        なし。
+        frame_store: 呼び出し元と共有する最新フレームストア。省略時は内部で作成する。
 
     Returns:
         正常終了時は0、動画パス未指定時は2、動画を開けない場合は1。
@@ -110,8 +119,11 @@ def main() -> int:
         LOGGER.error("VIDEO_PATHを指定してください")
         return 2
 
+    if frame_store is None:
+        frame_store = LatestFrameStore()
+
     try:
-        run_video(video_path)
+        run_video(video_path, frame_store)
     except OSError as error:
         LOGGER.error("%s", error)
         return 1
