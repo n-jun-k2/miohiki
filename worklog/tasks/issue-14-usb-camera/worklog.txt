@@ -18,3 +18,9 @@ WSL2 Ubuntu 26.04の既存Docker Engineでio-envをビルド。pytest collect 28
 
 [2026-12-08 21:18 JST] critical_reviewer -> MAIN
 独立再レビュー: 初回Warning2件とも解消、追加指摘なし。findings.mdに対象・指摘・対応・未検証を記録。
+
+[2026-12-08 21:28 JST] MAIN -> GitHub / Issue #14
+PR #44を作成。base main、head feature/14-usb-camera、初回HEAD 3b200bc3a6b7333cdc35c06310b31a04f8961452。PR self-reviewでtitle/body/base/head/mergeabilityを確認し、Refs #14として未実機条件を明記。初回HEADのPR diff checkはsuccess。Issue #14 Done WhenをGitHub本文と同期し、実機検証以外6項目を達成チェック、Issueはopen維持。
+
+[2026-12-08 21:28 JST] MAIN -> 作業記録
+初回検証・レビュー結果とPR/Issue状態をreport.md、findings.md、task.mdへ同期。作業記録を含むdocs commitを追加してPRへ反映し、そのHEADで再度CIを確認する。

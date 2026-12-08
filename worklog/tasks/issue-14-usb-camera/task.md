@@ -2,7 +2,7 @@
 
 Issue: https://github.com/n-jun-k2/miohiki/issues/14
 
-取得・同期日時: 2026-12-08 21:09 JST（GitHub Issue本文を再取得）
+取得・同期日時: 2026-12-08 21:28 JST（Done WhenをGitHub Issueへ同期）
 
 ## Goal
 

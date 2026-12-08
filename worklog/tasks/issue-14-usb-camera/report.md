@@ -27,6 +27,13 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 - `docker compose ... -f compose.usb-camera.yaml config`でdevice mappingが`/dev/video0`から同一パスへread/writeとして解決され、入力設定がcameraになることを確認。
 - `git -c core.whitespace=cr-at-eol diff --check`成功。
 
+## PR
+
+- [PR #44](https://github.com/n-jun-k2/miohiki/pull/44) を作成。base `main`、head `feature/14-usb-camera`、初回HEAD `3b200bc3a6b7333cdc35c06310b31a04f8961452`。
+- PRはopen、mergeable。初回HEADのGitHub Actions `PR diff check` はsuccess。
+- Issue #14のDone Whenは6項目達成、実機確認のみ未達。Issue本文のチェックを同期し、実機完了前に閉じないようPRでは`Refs #14`を使用。
+- PRの最終レビューとマージは人間に委ねる。
+
 ## 実機検証の制約
 
 - Windowsの`usbipd list`はUSB一覧を表示した後、Service Control Managerへのアクセス拒否で終了した。表示された機器名にカメラとは確認できるものはなかった。
@@ -37,8 +44,6 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 ## 未完了
 
 - 実機USBカメラを用いた接続・映像取得・X Window表示・切断の確認。
-- PR作成後のCI確認。
-- Done Whenの同期、PR作成。
 
 ## 独立レビュー
 
