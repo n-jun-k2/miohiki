@@ -1,0 +1,14 @@
+[2026-12-01 12:46:03] Codex -> GitHub Issue
+n-jun-k2/miohiki の公開 Issue を検索し、Random Walk Association / MCMCDA に関するオープンな重複候補がないことを確認。起票操作は GitHub 連携が「user rejected MCP tool call」を返し、完了しなかった。Issue 番号・URLは未取得。ユーザー提供の原論文 PDF URLを案へ追加し、pending として保管。
+再開: issue-draft.md を GitHub に登録し、作成後に task.md の Issue 番号・URLを同期して worklog/tasks/issue-{番号}-random-walk-association/ に引き継ぐ。GitHub CLI が使える場合の作成形: gh issue create --repo n-jun-k2/miohiki --title "【研究】MCMCDAを参考としたRandom Walk Associationの調査・PoC方針策定" --body-file issue-draft.md
+[2026-12-01 12:57:13] Codex -> ローカル議論記録
+追加文献8件について3専門Agentの独立検討・相互レビュー・再検討とcritical_reviewer最終レビューを実施。記録: discussions/20261201_125713-added-literature/discussion.md。issue-draft.md と task.md に文献分類、研究範囲、Done Whenを反映。GitHub Issueは未作成。
+[2026-12-01 13:05:41] critical_reviewer -> Codex
+起票前Issue案の独立レビューを実施。Criticalなし、Warning 2件（未決事項が4項目テンプレート外、文献マップの根拠箇所の記録条件不足）、Info 1件。所見と修正案を findings.md に記録。Issue案はレビューのみの依頼に従い未変更。
+[2026-12-01 13:07:48] ユーザー -> Codex
+ユーザー提示の改訂案に基づき、Issue案を「状態空間Random Walkによるアソシエーションの研究・技術調査」へ更新。優先文献と発展文献を分け、Step 1離散状態、Step 2座標、Step 3時系列の段階構成にした。PoCは計画までで、コード実装・実験実行は含めない。テンプレート4項目内に研究質問・研究方針・成果物を配置し、文献の根拠箇所もDone Whenへ反映。
+[2026-12-01 13:07:48] critical_reviewer -> Codex
+改訂案を再レビュー。Criticalなし、Warning 2件（初期PoCのStep範囲、Xia et al.の優先度）。初期PoCをStep 1限定とし、Xia et al.をStep 3検討時の比較候補と明記する修正を反映。
+レビュー記録は findings.md に追記し、起票案の変更後状態を pending として維持。
+[2026-12-01 13:33:21] Codex -> GitHub Issue #17
+ユーザー承認に基づきIssueを作成。Issue URL: https://github.com/n-jun-k2/miohiki/issues/17。pending成果物を内容を保持してissue-17-state-space-random-walk-associationへ複製し、task.mdに番号・URL・取得/同期日時を追加。pending側は履歴記録として保持し、起票済みIssueの正本は新しいissueディレクトリとする。
