@@ -37,3 +37,12 @@ report.mdにPRのbase/head、open/mergeable状態、最新確認時CI成功を�
 [2026-12-09 01:00 JST] MAIN -> 実装・テスト
 `resolve_input_source()`へ環境設定の正規化と検証を抽出し、動画パスまたはカメラIDを返す純粋関数に変更。`main()`の入力方式分岐とネストしたID検証を除去し、設定エラーとCaptureエラーを個別に処理。入力元別のCaptureエラー文を関数化。動画/カメラ設定の正常系・異常系6ケースをパラメータテストに追加。
 WSL2 Dockerのio-envイメージをソースから再ビルド。pytest collect 34件、pytest -v 34 passed（Python 3.12.16 / pytest 8.4.2）。独立レビューはCritical/Warningなし。report.mdとfindings.mdを同期。
+
+[2026-12-09 09:24 JST] USER -> MAIN
+ユーザーから入力方式の文字列（camera/video等）を列挙体にする追加指示。さらに、今後のマジックナンバー・名前付き固定値も列挙体にする規則をコーディング規約へ追記するよう依頼。
+
+[2026-12-09 09:24 JST] MAIN -> 実装・規約
+`InputSource(StrEnum)`へvideo/cameraを定義し、環境変数名、ウィンドウ名、フレームタイミング、カメラID下限、終了キー/マスク、プロセス終了コードも型に応じたStrEnum/IntEnumへ集約。`.codex/guidelines/coding-standards.md`で固定値を列挙体にする規則をMUST化。既に存在した別タスクの未追跡ファイルは変更対象から除外。
+
+[2026-12-09 09:26 JST] MAIN -> 検証
+Enum化後のio-envイメージをWSL2 Dockerで再ビルド。pytest collect-only 34件、pytest -v 34件すべて成功（Python 3.12.16 / pytest 8.4.2）。

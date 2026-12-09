@@ -25,11 +25,13 @@ IO_ENVに動画/USBカメラ入力の切替を追加し、カメラと動画の�
 - `main()`は設定解決とCapture実行に分かれ、深い条件分岐を除去。設定エラーは終了コード2、Captureエラーは1として処理する。
 - Capture失敗時のメッセージ生成を`get_capture_error_message()`へ分離し、入力元に応じたエラー表示を維持。
 - 動画・カメラ設定の正常系と空パス・不正ID・負数・未知入力方式の6ケースを、関数単体で検証できるよう追加。
+- `video`/`camera`の入力方式を`InputSource(StrEnum)`にし、環境変数名、ウィンドウ名、フレーム時間、カメラID境界、終了キー、終了コードの固定値も`StrEnum`/`IntEnum`へ集約。
+- `.codex/guidelines/coding-standards.md`を更新し、マジックナンバーと名前付き固定値を列挙体で定義する規則を必須化。
 
 ## 検証
 
 - WSL2 Ubuntu 26.04のDocker Engineで`io-env`をビルド成功。
-- pytestの収集: リファクタリング後34件。
+- pytestの収集: リファクタリング・Enum適用後34件。
 - pytest実行: 34件すべて成功（Python 3.12.16、pytest 8.4.2）。既存の動画・カメラ動作に加え、入力設定解決の6ケースを含む。
 - `docker compose ... -f compose.usb-camera.yaml config`でdevice mappingが`/dev/video0`から同一パスへread/writeとして解決され、入力設定がcameraになることを確認。
 - `git -c core.whitespace=cr-at-eol diff --check`成功。

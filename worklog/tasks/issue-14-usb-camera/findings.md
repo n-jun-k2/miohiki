@@ -32,3 +32,11 @@
 - Info: `run_capture()`は文字列/整数で入力種別を判定する。呼び出し側の`run_video()`と`run_camera()`がそれぞれ型を限定して渡し、入力設定は`resolve_input_source()`で検証されるため現状問題なし。
 - 判定: `resolve_input_source()`の副作用分離、`main()`の浅いエラー処理、入力元別エラーメッセージ、6件のパラメータケースは単体テスト方針に適合。最終の軽微な整理も再確認し、Critical/Warningなし。
 - 検証: Docker内pytest収集34件、実行34件成功。
+
+## 列挙体適用とコーディング規約変更の独立レビュー（2026-12-09）
+
+対象: `src/io_env/main.py`、`tests/io_env/test_main.py`、`.codex/guidelines/coding-standards.md`。
+
+- Enum適用と規約変更に関するCritical: なし。
+- 変更後テストを再実行するまで検証時点が曖昧というWarningを受領。その後Enum適用後のイメージを再ビルドし、pytest収集34件・実行34件すべて成功。`worklog.txt`に最新検証を追記。
+- StrEnum/IntEnum利用とresolver/終了コードの型は問題なし。

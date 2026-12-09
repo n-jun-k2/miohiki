@@ -397,8 +397,8 @@ def test_main_exit_code(
     Returns:
         なし。
     """
-    monkeypatch.setenv("VIDEO_PATH", video_path)
-    monkeypatch.setenv("INPUT_SOURCE", "video")
+    monkeypatch.setenv(io_main.EnvironmentVariable.VIDEO_PATH, video_path)
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.VIDEO)
     capture = FakeCapture(opened=opened, fps=25.0, frames=[b"frame-1"])
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
@@ -429,8 +429,8 @@ def test_main_uses_camera_id_from_environment(
     Returns:
         なし。
     """
-    monkeypatch.setenv("INPUT_SOURCE", "camera")
-    monkeypatch.setenv("CAMERA_ID", "2")
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.CAMERA)
+    monkeypatch.setenv(io_main.EnvironmentVariable.CAMERA_ID, "2")
     capture = FakeCapture(opened=True, fps=25.0, frames=[b"camera-frame"])
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
@@ -475,8 +475,8 @@ def test_main_rejects_invalid_camera_id(
     Returns:
         なし。
     """
-    monkeypatch.setenv("INPUT_SOURCE", "camera")
-    monkeypatch.setenv("CAMERA_ID", camera_id)
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.CAMERA)
+    monkeypatch.setenv(io_main.EnvironmentVariable.CAMERA_ID, camera_id)
     capture = FakeCapture(opened=True, fps=25.0, frames=[])
     fake_cv2 = FakeOpenCv(capture=capture, keys=[])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
@@ -501,7 +501,7 @@ def test_main_rejects_unknown_input_source(
     Returns:
         なし。
     """
-    monkeypatch.setenv("INPUT_SOURCE", "microphone")
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, "microphone")
     capture = FakeCapture(opened=True, fps=25.0, frames=[])
     fake_cv2 = FakeOpenCv(capture=capture, keys=[])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
@@ -515,7 +515,7 @@ def test_main_rejects_unknown_input_source(
 
 input_source_cases = [
     ("正常系：動画パスの前後空白を除いて解決", " video ", " video.mp4 ", "0", "video.mp4", None),
-    ("正常系：カメラIDを整数に変換", "camera", "", " 2 ", 2, None),
+    ("正常系：列挙体のカメラ入力を整数IDに変換", io_main.InputSource.CAMERA, "", " 2 ", 2, None),
     ("異常系：動画パスが空", "video", "  ", "0", None, "VIDEO_PATH"),
     ("異常系：カメラIDが整数ではない", "camera", "", "invalid", None, "CAMERA_ID"),
     ("異常系：カメラIDが負数", "camera", "", "-1", None, "CAMERA_ID"),
