@@ -5,7 +5,9 @@ services:
       dockerfile: docker/io-env/Dockerfile
     init: true
     environment:
+      INPUT_SOURCE: ${INPUT_SOURCE:-video}
       VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
+      CAMERA_ID: ${CAMERA_ID:-0}
       DISPLAY: ${DISPLAY:-:0}
     volumes:
       - ./data:/data:rw

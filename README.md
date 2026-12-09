@@ -48,7 +48,7 @@ docker compose run --rm io-env python --version
 
 ## IO_ENV の起動とテスト
 
-Docker Engine、Docker Compose、動画ファイル、およびホスト側で接続可能なX Serverが必要です。動画を `data/` 以下に置き、IO_ENVから見えるパスを `VIDEO_PATH` に指定します。既定値は `/data/video.mp4` です。Composeはリポジトリの `data/` を `/data` に読み書き可能でマウントします。
+Docker Engine、Docker Compose、およびホスト側で接続可能なX Serverが必要です。動画入力では動画ファイルも必要です。動画を `data/` 以下に置き、IO_ENVから見えるパスを `VIDEO_PATH` に指定します。既定値は `/data/video.mp4` です。Composeはリポジトリの `data/` を `/data` に読み書き可能でマウントします。
 
 WSL2ではWSLgが提供するX11を使います。ComposeはWSLの `/tmp/.X11-unix` をコンテナにマウントし、`DISPLAY` の既定値を `:0` にします。WSLgが有効な通常のUbuntuではWindows側へX Serverを追加インストールする必要はありません。別のX Serverを使う場合は、コンテナから到達できる表示先を `DISPLAY` に設定してください。
 
@@ -61,9 +61,41 @@ docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m
 docker compose run --rm -v "$PWD/tests/io_env:/tests/io_env:ro" io-env python -m pytest -c /app/pytest.ini /tests/io_env -v
 ```
 
-動画の表示を終了するとCaptureとウィンドウを解放します。IO_ENVはPython 3.12とuvを使用し、`src/io_env/pyproject.toml` と `uv.lock` の依存をコンテナのシステムPythonに同期します。pytestの日本語ケース名はルートの `pytest.ini` で表示を設定しています。
+### USBカメラ入力
 
-読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)` または `run_video(video_path, frame_store)` とフレーム利用側で共有してください。動画取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
+`INPUT_SOURCE` は `video`（既定）または `camera` を選びます。カメラ入力では `CAMERA_ID` にOpenCVのカメラ番号を指定します。通常の動画入力はカメラ用Compose設定を読み込まないため、カメラが接続されていなくても従来どおり利用できます。
+
+WSL 2へUSBカメラを接続するには、Windowsにusbipd-winを用意します。未導入の場合は[Microsoft Learnの導入手順](https://learn.microsoft.com/en-us/windows/wsl/connect-usb#install-usbipd-win)を参照してください。管理者PowerShellで対象機器のBUSIDを確認して共有（bind）します。WSLディストリビューションを起動しておき、通常のPowerShellからWSLへattachします。BUSIDは環境に表示された値へ置き換えてください。
+
+```powershell
+usbipd list
+usbipd bind --busid <BUSID>
+usbipd attach --wsl --busid <BUSID>
+```
+
+WSL UbuntuでLinuxのビデオデバイスノードを確認します。`lsusb`は任意の追加診断で、必須ツールではありません。
+
+```bash
+ls -l /dev/video*
+```
+
+Docker Engineからその`/dev/videoN`が見えることを確認してから、リポジトリのルートでカメラ用Compose overrideを使います。`CAMERA_ID`はLinuxのデバイス番号Nに合わせます。例では`/dev/video0`をコンテナにも同じパスで割り当て、OpenCV camera ID `0`で開きます。
+
+```bash
+INPUT_SOURCE=camera CAMERA_ID=0 docker compose -f compose.yaml -f compose.usb-camera.yaml run --rm io-env
+```
+
+別のデバイス番号を使う場合は例の`0`をその番号に変更します。ウィンドウで`q`を押してIO_ENVを終了しCaptureを解放してから、WindowsのPowerShellでUSB機器を切断します。
+
+```powershell
+usbipd detach --busid <BUSID>
+```
+
+USB機器をWSLへattachしている間、その機器はWindows側アプリから利用できません。Linuxカーネルや機器のドライバーが映像デバイスを作成しない場合はOpenCVから取得できません。また、Docker Engineの実行環境から同じデバイスノードへアクセスできない構成では、このCompose設定でカメラを開けません。接続手順は[MicrosoftのWSL USBガイド](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)、Composeのデバイス指定は[Docker Composeのdevices仕様](https://docs.docker.com/reference/compose-file/container-spec/#devices)に基づきます。
+
+動画・カメラの表示中にウィンドウで `q` を押すとCaptureとウィンドウを解放して終了します。IO_ENVはPython 3.12とuvを使用し、`src/io_env/pyproject.toml` と `uv.lock` の依存をコンテナのシステムPythonに同期します。pytestの日本語ケース名はルートの `pytest.ini` で表示を設定しています。
+
+読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)`、`run_video(video_path, frame_store)` または `run_camera(camera_id, frame_store)` とフレーム利用側で共有してください。動画・カメラの取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
 
 ## Zenoh の動作確認
 

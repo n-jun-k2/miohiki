@@ -1,4 +1,4 @@
-"""IO_ENVの動画入力と表示を行うエントリーポイント。"""
+"""IO_ENVの映像入力と表示を行うエントリーポイント。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import time
+from enum import IntEnum, StrEnum
 
 import cv2
 
@@ -13,13 +14,62 @@ from io_env.frame_store import LatestFrameStore
 
 
 LOGGER = logging.getLogger(__name__)
-WINDOW_NAME = "IO_ENV"
-QUIT_KEY = ord("q")
-FALLBACK_FRAME_DELAY_MS = 33
+
+
+class WindowName(StrEnum):
+    """IO_ENVで使用する表示ウィンドウ名。"""
+
+    IO_ENV = "IO_ENV"
+
+
+class FrameTiming(IntEnum):
+    """フレーム表示タイミングの固定値。"""
+
+    INVALID_FPS_THRESHOLD = 0
+    MINIMUM_DELAY_MS = 1
+    MILLISECONDS_PER_SECOND = 1000
+    FALLBACK_FPS = 30
+    FALLBACK_DELAY_MS = 33
+
+
+class CameraSetting(IntEnum):
+    """カメラ入力設定の境界値。"""
+
+    MINIMUM_ID = 0
+
+
+class DisplayKey(IntEnum):
+    """表示画面で受け付ける終了キー。"""
+
+    QUIT = ord("q")
+    CODE_MASK = 0xFF
+
+
+class ExitCode(IntEnum):
+    """IO_ENVのプロセス終了コード。"""
+
+    SUCCESS = 0
+    CAPTURE_ERROR = 1
+    INVALID_CONFIGURATION = 2
+
+
+class InputSource(StrEnum):
+    """IO_ENVが選択できる映像入力方式。"""
+
+    VIDEO = "video"
+    CAMERA = "camera"
+
+
+class EnvironmentVariable(StrEnum):
+    """IO_ENVが読み取る環境変数名。"""
+
+    INPUT_SOURCE = "INPUT_SOURCE"
+    VIDEO_PATH = "VIDEO_PATH"
+    CAMERA_ID = "CAMERA_ID"
 
 
 def get_frame_delay_ms(fps: float) -> int:
-    """FPSからOpenCVの表示待機時間を計算する。
+    """入力映像のFPSからOpenCVの表示待機時間を計算する。
 
     Args:
         fps: 動画から取得した1秒あたりのフレーム数。
@@ -27,13 +77,18 @@ def get_frame_delay_ms(fps: float) -> int:
     Returns:
         1フレームを表示する待機時間（ミリ秒）。
     """
-    if not math.isfinite(fps) or fps <= 0:
+    if not math.isfinite(fps) or fps <= FrameTiming.INVALID_FPS_THRESHOLD:
         LOGGER.warning(
-            "動画のFPSが無効なため、30 FPS相当で表示します: %s", fps
+            "入力映像のFPSが無効なため、%s FPS相当で表示します: %s",
+            FrameTiming.FALLBACK_FPS,
+            fps,
         )
-        return FALLBACK_FRAME_DELAY_MS
+        return FrameTiming.FALLBACK_DELAY_MS
 
-    return max(1, round(1000 / fps))
+    return max(
+        FrameTiming.MINIMUM_DELAY_MS,
+        round(FrameTiming.MILLISECONDS_PER_SECOND / fps),
+    )
 
 
 def get_remaining_frame_delay_ms(frame_delay_ms: int, elapsed_ms: float) -> int:
@@ -46,7 +101,10 @@ def get_remaining_frame_delay_ms(frame_delay_ms: int, elapsed_ms: float) -> int:
     Returns:
         OpenCVに渡す待機時間（ミリ秒）。処理が遅い場合も1ミリ秒以上とする。
     """
-    return max(1, math.ceil(frame_delay_ms - elapsed_ms))
+    return max(
+        FrameTiming.MINIMUM_DELAY_MS,
+        math.ceil(frame_delay_ms - elapsed_ms),
+    )
 
 
 def display_frames(
@@ -71,12 +129,58 @@ def display_frames(
             return
 
         frame_store.update(frame)
-        cv2.imshow(WINDOW_NAME, frame)
-        elapsed_ms = (time.perf_counter() - frame_started_at) * 1000
+        cv2.imshow(WindowName.IO_ENV, frame)
+        elapsed_ms = (
+            (time.perf_counter() - frame_started_at)
+            * FrameTiming.MILLISECONDS_PER_SECOND
+        )
         remaining_delay_ms = get_remaining_frame_delay_ms(frame_delay_ms, elapsed_ms)
-        pressed_key = cv2.waitKey(remaining_delay_ms) & 0xFF
-        if pressed_key == QUIT_KEY:
+        pressed_key = cv2.waitKey(remaining_delay_ms) & DisplayKey.CODE_MASK
+        if pressed_key == DisplayKey.QUIT:
             return
+
+
+def run_capture(
+    input_source: str | int,
+    frame_store: LatestFrameStore,
+) -> None:
+    """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
+
+    Args:
+        input_source: 動画ファイルのパス、またはOpenCVのカメラID。
+        frame_store: 取得フレームを保持し、他の処理と共有するストア。
+
+    Returns:
+        なし。
+
+    Raises:
+        OSError: Captureを開けない場合。
+    """
+    capture = cv2.VideoCapture(input_source)
+    try:
+        if not capture.isOpened():
+            raise OSError(get_capture_error_message(input_source))
+
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        frame_delay_ms = get_frame_delay_ms(fps)
+        display_frames(capture, frame_delay_ms, frame_store)
+    finally:
+        capture.release()
+        cv2.destroyAllWindows()
+
+
+def get_capture_error_message(input_source: str | int) -> str:
+    """入力元に応じてCaptureを開けない場合のメッセージを返す。
+
+    Args:
+        input_source: 動画ファイルのパス、またはOpenCVのカメラID。
+
+    Returns:
+        入力元を特定できる日本語のエラーメッセージ。
+    """
+    if isinstance(input_source, int):
+        return f"カメラを開けません (ID: {input_source})"
+    return f"動画を開けません: {input_source}"
 
 
 def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
@@ -92,43 +196,101 @@ def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 動画ファイルを開けない場合。
     """
-    capture = cv2.VideoCapture(video_path)
-    try:
-        if not capture.isOpened():
-            raise OSError(f"動画を開けません: {video_path}")
+    run_capture(video_path, frame_store)
 
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        frame_delay_ms = get_frame_delay_ms(fps)
-        display_frames(capture, frame_delay_ms, frame_store)
-    finally:
-        capture.release()
-        cv2.destroyAllWindows()
+
+def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
+    """指定したOpenCVカメラIDを開き、映像を表示する。
+
+    Args:
+        camera_id: OpenCVが選択するカメラID。
+        frame_store: 取得フレームを保持し、他の処理と共有するストア。
+
+    Returns:
+        なし。
+
+    Raises:
+        OSError: 指定したカメラを開けない場合。
+    """
+    run_capture(camera_id, frame_store)
+
+
+def resolve_input_source(input_mode: str, video_path: str, camera_id_text: str) -> str | int:
+    """入力設定からOpenCVへ渡す動画パスまたはカメラIDを解決する。
+
+    Args:
+        input_mode: `video`または`camera`。
+        video_path: 動画入力時に使うファイルパス。
+        camera_id_text: カメラ入力時に使うIDの文字列。
+
+    Returns:
+        OpenCVに渡す動画パスまたは0以上のカメラID。
+
+    Raises:
+        ValueError: 入力方式または対応する設定値が不正な場合。
+    """
+    normalized_mode = input_mode.strip().lower()
+    try:
+        source_mode = InputSource(normalized_mode)
+    except ValueError as error:
+        raise ValueError(
+            f"{EnvironmentVariable.INPUT_SOURCE}は{InputSource.VIDEO}または"
+            f"{InputSource.CAMERA}を指定してください: "
+            f"{normalized_mode}"
+        ) from error
+
+    if source_mode is InputSource.VIDEO:
+        normalized_video_path = video_path.strip()
+        if not normalized_video_path:
+            raise ValueError(f"{EnvironmentVariable.VIDEO_PATH}を指定してください")
+        return normalized_video_path
+
+    normalized_camera_id = camera_id_text.strip()
+    error_message = (
+        f"{EnvironmentVariable.CAMERA_ID}は{CameraSetting.MINIMUM_ID}以上の整数を指定してください: "
+        f"{normalized_camera_id}"
+    )
+    try:
+        camera_id = int(normalized_camera_id)
+    except ValueError as error:
+        raise ValueError(error_message) from error
+    if camera_id < CameraSetting.MINIMUM_ID:
+        raise ValueError(error_message)
+    return camera_id
 
 
 def main(frame_store: LatestFrameStore | None = None) -> int:
-    """環境変数の動画パスを使ってIO_ENVを実行する。
+    """環境変数で選んだ動画またはカメラ入力でIO_ENVを実行する。
 
     Args:
         frame_store: 呼び出し元と共有する最新フレームストア。省略時は内部で作成する。
 
     Returns:
-        正常終了時は0、動画パス未指定時は2、動画を開けない場合は1。
+        正常終了時は0、入力設定が不正な場合は2、入力を開けない場合は1。
     """
-    video_path = os.environ.get("VIDEO_PATH", "").strip()
-    if not video_path:
-        LOGGER.error("VIDEO_PATHを指定してください")
-        return 2
+    try:
+        input_source = resolve_input_source(
+            os.environ.get(EnvironmentVariable.INPUT_SOURCE, InputSource.VIDEO),
+            os.environ.get(EnvironmentVariable.VIDEO_PATH, ""),
+            os.environ.get(
+                EnvironmentVariable.CAMERA_ID,
+                str(CameraSetting.MINIMUM_ID),
+            ),
+        )
+    except ValueError as error:
+        LOGGER.error("%s", error)
+        return ExitCode.INVALID_CONFIGURATION
 
     if frame_store is None:
         frame_store = LatestFrameStore()
 
     try:
-        run_video(video_path, frame_store)
+        run_capture(input_source, frame_store)
     except OSError as error:
         LOGGER.error("%s", error)
-        return 1
+        return ExitCode.CAPTURE_ERROR
 
-    return 0
+    return ExitCode.SUCCESS
 
 
 if __name__ == "__main__":

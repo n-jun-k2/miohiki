@@ -96,21 +96,21 @@ class FakeOpenCv:
         """
         self.capture = capture
         self.keys = keys
-        self.video_paths: list[str] = []
+        self.input_sources: list[str | int] = []
         self.displayed_frames: list[bytearray] = []
         self.wait_delays: list[int] = []
         self.windows_destroyed = False
 
-    def VideoCapture(self, video_path: str) -> FakeCapture:
-        """指定パスを記録してFakeCaptureを返す。
+    def VideoCapture(self, input_source: str | int) -> FakeCapture:
+        """指定した動画パスまたはカメラIDを記録してFakeCaptureを返す。
 
         Args:
-            video_path: 動画ファイルのパス。
+            input_source: 動画ファイルのパスまたはOpenCVのカメラID。
 
         Returns:
             テスト用動画Capture。
         """
-        self.video_paths.append(video_path)
+        self.input_sources.append(input_source)
         return self.capture
 
     def imshow(self, window_name: str, frame: bytearray) -> None:
@@ -227,13 +227,66 @@ def test_run_video(
         with pytest.raises(OSError, match=error):
             io_main.run_video("video.mp4", frame_store)
 
-    assert fake_cv2.video_paths == ["video.mp4"], case
+    assert fake_cv2.input_sources == ["video.mp4"], case
     assert len(fake_cv2.displayed_frames) == display_count, case
     assert fake_cv2.wait_delays == [40] * display_count, case
     assert capture.released, case
     assert fake_cv2.windows_destroyed, case
     expected_latest_frame = bytearray(frames[display_count - 1]) if display_count else None
     assert frame_store.get_latest() == expected_latest_frame, case
+
+
+camera_cases = [
+    ("正常系：指定IDのカメラ映像を表示する", 2, True, None, 1),
+    ("異常系：指定IDのカメラを開けない", 0, False, "カメラを開けません (ID: 0)", 0),
+]
+
+
+@pytest.mark.parametrize(
+    "case,camera_id,opened,error,display_count",
+    camera_cases,
+    ids=[case[0] for case in camera_cases],
+)
+def test_run_camera(
+    case: str,
+    camera_id: int,
+    opened: bool,
+    error: str | None,
+    display_count: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """指定IDでカメラを開き、表示とCapture解放を確認する。
+
+    Args:
+        case: テストケース名。
+        camera_id: OpenCVへ渡すカメラID。
+        opened: Captureが開けるかどうか。
+        error: 期待するエラーメッセージ。正常系ではNone。
+        display_count: 表示を期待するフレーム数。
+        monkeypatch: OpenCVと単調時計を置き換えるpytest fixture。
+
+    Returns:
+        なし。
+    """
+    capture = FakeCapture(opened=opened, fps=25.0, frames=[b"camera-frame"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.1]))
+    frame_store = io_main.LatestFrameStore()
+
+    if error is None:
+        io_main.run_camera(camera_id, frame_store)
+    else:
+        with pytest.raises(OSError) as error_info:
+            io_main.run_camera(camera_id, frame_store)
+        assert str(error_info.value) == error, case
+
+    assert fake_cv2.input_sources == [camera_id], case
+    assert len(fake_cv2.displayed_frames) == display_count, case
+    assert capture.released, case
+    assert fake_cv2.windows_destroyed, case
+    expected_frame = bytearray(b"camera-frame") if display_count else None
+    assert frame_store.get_latest() == expected_frame, case
 
 
 fps_cases = [
@@ -344,7 +397,8 @@ def test_main_exit_code(
     Returns:
         なし。
     """
-    monkeypatch.setenv("VIDEO_PATH", video_path)
+    monkeypatch.setenv(io_main.EnvironmentVariable.VIDEO_PATH, video_path)
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.VIDEO)
     capture = FakeCapture(opened=opened, fps=25.0, frames=[b"frame-1"])
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
@@ -362,3 +416,143 @@ def test_main_exit_code(
         assert "動画を開けません" in caplog.text, case
     if expected_exit_code == 2:
         assert "VIDEO_PATHを指定してください" in caplog.text, case
+
+
+def test_main_uses_camera_id_from_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """カメラ入力設定で環境変数のIDをOpenCVへ渡す。
+
+    Args:
+        monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.CAMERA)
+    monkeypatch.setenv(io_main.EnvironmentVariable.CAMERA_ID, "2")
+    capture = FakeCapture(opened=True, fps=25.0, frames=[b"camera-frame"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.1]))
+
+    exit_code = io_main.main()
+
+    assert exit_code == 0
+    assert fake_cv2.input_sources == [2]
+    assert len(fake_cv2.displayed_frames) == 1
+    assert capture.released
+    assert fake_cv2.windows_destroyed
+
+
+camera_configuration_cases = [
+    ("異常系：カメラIDが整数ではない", "invalid", "CAMERA_ID"),
+    ("異常系：カメラIDが負数", "-1", "CAMERA_ID"),
+]
+
+
+@pytest.mark.parametrize(
+    "case,camera_id,error_text",
+    camera_configuration_cases,
+    ids=[case[0] for case in camera_configuration_cases],
+)
+def test_main_rejects_invalid_camera_id(
+    case: str,
+    camera_id: str,
+    error_text: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """整数でないIDまたは負のIDをCapture前に拒否する。
+
+    Args:
+        case: テストケース名。
+        camera_id: 環境変数へ設定する不正なカメラID。
+        error_text: ログに含める設定名。
+        monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
+        caplog: エラー出力を確認するpytest fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, io_main.InputSource.CAMERA)
+    monkeypatch.setenv(io_main.EnvironmentVariable.CAMERA_ID, camera_id)
+    capture = FakeCapture(opened=True, fps=25.0, frames=[])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+
+    exit_code = io_main.main()
+
+    assert exit_code == 2, case
+    assert fake_cv2.input_sources == [], case
+    assert error_text in caplog.text, case
+
+
+def test_main_rejects_unknown_input_source(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """未対応の映像入力方式をCapture前に拒否する。
+
+    Args:
+        monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
+        caplog: エラー出力を確認するpytest fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv(io_main.EnvironmentVariable.INPUT_SOURCE, "microphone")
+    capture = FakeCapture(opened=True, fps=25.0, frames=[])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+
+    exit_code = io_main.main()
+
+    assert exit_code == 2
+    assert fake_cv2.input_sources == []
+    assert "INPUT_SOURCE" in caplog.text
+
+
+input_source_cases = [
+    ("正常系：動画パスの前後空白を除いて解決", " video ", " video.mp4 ", "0", "video.mp4", None),
+    ("正常系：列挙体のカメラ入力を整数IDに変換", io_main.InputSource.CAMERA, "", " 2 ", 2, None),
+    ("異常系：動画パスが空", "video", "  ", "0", None, "VIDEO_PATH"),
+    ("異常系：カメラIDが整数ではない", "camera", "", "invalid", None, "CAMERA_ID"),
+    ("異常系：カメラIDが負数", "camera", "", "-1", None, "CAMERA_ID"),
+    ("異常系：未対応の入力方式", "microphone", "", "0", None, "INPUT_SOURCE"),
+]
+
+
+@pytest.mark.parametrize(
+    "case,input_mode,video_path,camera_id_text,expected_source,error_setting",
+    input_source_cases,
+    ids=[case[0] for case in input_source_cases],
+)
+def test_resolve_input_source(
+    case: str,
+    input_mode: str,
+    video_path: str,
+    camera_id_text: str,
+    expected_source: str | int | None,
+    error_setting: str | None,
+) -> None:
+    """入力設定をOpenCV用のパスまたは整数IDへ変換する。異常設定も検証する。
+
+    Args:
+        case: テストケース名。
+        input_mode: 入力方式の設定。
+        video_path: 動画パスの設定。
+        camera_id_text: カメラIDの設定文字列。
+        expected_source: 正常系で期待する入力元。
+        error_setting: 異常系でエラーに含まれる設定名。正常系ではNone。
+
+    Returns:
+        なし。
+    """
+    if error_setting is not None:
+        with pytest.raises(ValueError) as error_info:
+            io_main.resolve_input_source(input_mode, video_path, camera_id_text)
+        assert error_setting in str(error_info.value), case
+        return
+
+    assert io_main.resolve_input_source(input_mode, video_path, camera_id_text) == expected_source, case

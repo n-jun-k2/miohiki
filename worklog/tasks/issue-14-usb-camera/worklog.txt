@@ -1,2 +1,48 @@
 [2026-11-30 11:19:25 +0900] メイン -> 記録
 ユーザーが分割したタスク定義と Issue 作成を承認。Issue を作成し本文を確認して task.md に保存。今回は作成のみで実装しない。
+
+[2026-12-08 21:09 JST] USER -> MAIN
+ユーザーが関連Issue一覧の整理とIssue #14（USBカメラ映像の取得・表示）の実行を明示的に依頼。
+
+[2026-12-08 21:09 JST] MAIN -> Issue / 作業環境
+GitHubから#14と関連#13/#15/#16/#19/#20および最近のopen Issue一覧を読み取り確認（独立承認ALLOW）。#13と#15はclosed、#14/#16/#17/#19/#20/#32/#38はopen。#14は#13の映像表示基盤と#15のLatestFrameStoreを利用でき、#16/#19/#20の完了を待たず着手可能。#17、#32、#38は独立。既存feature/15-latest-frameはcleanで、mainへ切替後origin/mainを`a303532`（PR #43 merge commit）までfast-forward。`feature/14-usb-camera`を作成。
+
+[2026-12-08 21:15 JST] MAIN -> 計画・実装
+Issue #14のtask.mdを現行guideline参照へ同期し、plan.md/research.mdを作成。動画既定経路を維持する`INPUT_SOURCE`/`CAMERA_ID`、カメラ時だけ読み込むCompose overrideのdevices設定、実機確認を分離する計画。main.pyで動画/カメラ入力を共通Capture表示経路にまとめ、LatestFrameStoreへフレームを更新。カメラ入力・設定検証の単体テスト、compose.usb-camera.yaml、READMEのusbipd/WSL/Docker手順を変更中。Microsoft LearnとDocker公式Compose仕様を参照。
+
+[2026-12-08 21:15 JST] MAIN -> 検証
+WSL2 Ubuntu 26.04の既存Docker Engineでio-envをビルド。pytest collect 28件、pytest -v 28 passed。Compose overrideのconfig解決で`/dev/video0`のread/write割当を確認。Windowsの`usbipd list`はUSB一覧表示後にService Control Managerアクセス拒否で終了し、カメラと確認できる機器は見当たらなかった。WSLでは`/dev/video*`なし、`lsusb`未導入。物理カメラのbind/attach・映像表示・detachは未実施で、実機完了条件を未達としてreport.mdに記録。ユーザー承認なしのツール導入やUSB状態変更はしていない。
+
+[2026-12-08 21:17 JST] critical_reviewer -> MAIN
+独立レビュー: Criticalなし。Warning 2件（カメラ表示でq終了後にdetachする順序、lsusb必須案内が環境にないツールを要求）。READMEにq終了とdetachの順序を追記し、lsusbを任意診断へ変更。report.mdへ指摘・対応を記録。再レビュー待ち。
+
+[2026-12-08 21:18 JST] critical_reviewer -> MAIN
+独立再レビュー: 初回Warning2件とも解消、追加指摘なし。findings.mdに対象・指摘・対応・未検証を記録。
+
+[2026-12-08 21:28 JST] MAIN -> GitHub / Issue #14
+PR #44を作成。base main、head feature/14-usb-camera、初回HEAD 3b200bc3a6b7333cdc35c06310b31a04f8961452。PR self-reviewでtitle/body/base/head/mergeabilityを確認し、Refs #14として未実機条件を明記。初回HEADのPR diff checkはsuccess。Issue #14 Done WhenをGitHub本文と同期し、実機検証以外6項目を達成チェック、Issueはopen維持。
+
+[2026-12-08 21:28 JST] MAIN -> 作業記録
+初回検証・レビュー結果とPR/Issue状態をreport.md、findings.md、task.mdへ同期。作業記録を含むdocs commitを追加してPRへ反映し、そのHEADで再度CIを確認する。
+
+[2026-12-08 21:29 JST] MAIN -> PR #44
+作業記録commit 431d1a43026ae0dc2c29f043cc5baba5c3d65e40をpushし、PR metadata/diff self-reviewでbase main a303532、head feature/14-usb-camera、mergeable=true、state=open、本文Refs #14と11対象ファイルを確認。最新HEADのGitHub Actions PR diff check run 45はsuccess。
+
+[2026-12-08 21:29 JST] MAIN -> 作業記録
+report.mdにPRのbase/head、open/mergeable状態、最新確認時CI成功を記録。
+
+[2026-12-09 01:00 JST] USER -> MAIN
+ユーザーから入力分岐の深いネストを解消し、単体テストしやすく再構成するよう依頼。既存PR #44の作業ブランチを継続し、関連Issueの範囲内で対応。
+
+[2026-12-09 01:00 JST] MAIN -> 実装・テスト
+`resolve_input_source()`へ環境設定の正規化と検証を抽出し、動画パスまたはカメラIDを返す純粋関数に変更。`main()`の入力方式分岐とネストしたID検証を除去し、設定エラーとCaptureエラーを個別に処理。入力元別のCaptureエラー文を関数化。動画/カメラ設定の正常系・異常系6ケースをパラメータテストに追加。
+WSL2 Dockerのio-envイメージをソースから再ビルド。pytest collect 34件、pytest -v 34 passed（Python 3.12.16 / pytest 8.4.2）。独立レビューはCritical/Warningなし。report.mdとfindings.mdを同期。
+
+[2026-12-09 09:24 JST] USER -> MAIN
+ユーザーから入力方式の文字列（camera/video等）を列挙体にする追加指示。さらに、今後のマジックナンバー・名前付き固定値も列挙体にする規則をコーディング規約へ追記するよう依頼。
+
+[2026-12-09 09:24 JST] MAIN -> 実装・規約
+`InputSource(StrEnum)`へvideo/cameraを定義し、環境変数名、ウィンドウ名、フレームタイミング、カメラID下限、終了キー/マスク、プロセス終了コードも型に応じたStrEnum/IntEnumへ集約。`.codex/guidelines/coding-standards.md`で固定値を列挙体にする規則をMUST化。既に存在した別タスクの未追跡ファイルは変更対象から除外。
+
+[2026-12-09 09:26 JST] MAIN -> 検証
+Enum化後のio-envイメージをWSL2 Dockerで再ビルド。pytest collect-only 34件、pytest -v 34件すべて成功（Python 3.12.16 / pytest 8.4.2）。
