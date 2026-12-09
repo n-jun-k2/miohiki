@@ -3,6 +3,7 @@
 - Issue: [#45 Zenohフレームの処理経路メタデータ契約を設計する](https://github.com/n-jun-k2/miohiki/issues/45)
 - 状態: 設計提案を作成。実装は行っていない。
 - Pull Request: [#47 設計案](https://github.com/n-jun-k2/miohiki/pull/47)（レビュー待ち）
+- PR自己確認: latest head `49c76c31953aec0f7971f8811d83d00876572b94`、base `main`、GitHub上mergeable。差分はこのタスクの7記録ファイル。combined commit statusは空（status checks未登録）。
 
 ## 成果
 
@@ -14,7 +15,7 @@
 
 `discussions/20261209-path-history/agenda.md`に3ラウンドの複数専門Agent討議と独立critical reviewを記録。最終レビューでCritical 1件を受け、publish成功記録の不可能性を修正。再レビューはCriticalなし。Warning 1件は時刻/順序の文言へ反映した。追加レビューは手順上の上限で未実施。
 
-設計文書、Issue scopeとの整合、ファイル参照を目視確認。コード変更がないためDocker build/testは実施していない。Git diff whitespace checkはcommit前に実施予定。
+設計文書、Issue scopeとの整合、ファイル参照を目視確認。コード変更がないためDocker build/testは実施していない。`git diff --check` と staged diff checkは成功。
 
 ## 残る事項
 
