@@ -48,21 +48,24 @@ IO_ENV Docker image `issue19-followup-io-env`上でsynthetic 1920x1080 imageをJ
 2026-12-10: Compose network上の複数service試験が255終了したため、独立Docker networkで再実施。合成Publisher 2つとConsumer間で4 Sample/2 stream受信成功。Aのsequence [0,2,2] からduplicate 2とmissing 1を識別。
 2026-12-10: 640x480合成JPEG(5,427 bytes)を測定。3送信例でJPEG encode平均0.645ms/p95 0.908ms、Zenoh put API平均0.445ms/p95/max 1.225ms、process CPU 0.0027s、peak RSS 73,080KiB。実映像・delivery ackなしの参考値。
 2026-12-10: 実描画producerがないため、実IO_ENV E2E、通信断/Consumer不在/再起動下の取得表示継続、運用性能判断は引き続き未達と明記。
-[2026-12-10 13:45:00] main -> repository
+[2026-12-10 01:25:00] main -> repository
 Follow-up reviewer Warningを反映。Compose Done Whenの原文を保って未チェックに戻し、専用network成功は補助結果、Compose network 255終了は失敗として分離。
-[2026-12-10 13:45:00] main -> implementation
+[2026-12-10 01:25:00] main -> implementation
 Consumerでattachment JSON object、必須identity/sequence、non-negative integer sequence、key/identity一致を検証。欠損fieldと負sequenceの集計テストを追加。
-[2026-12-10 13:45:00] main -> verification
+[2026-12-10 01:25:00] main -> verification
 IO_ENV Docker imageでpytest --collect-only 53 collected、日本語case IDを確認。pytest -v 53 passed。git diff --check成功。
-[2026-12-10 13:45:00] main -> reviewer
+[2026-12-10 01:25:00] main -> reviewer
 Independent follow-up reviewを依頼し再回答待ち。Compose service間試験は255終了のため未達。専用networkでのmulti-publisher受信・sequence検出のみ成功。
-[2026-12-10 14:02:00] reviewer -> main
+[2026-12-10 01:27:00] reviewer -> main
 Second review: Done When/README Compose表記は修正確認。Warning: frame_seq uint64上限とbool拒否不足、reportテスト件数古い。
-[2026-12-10 14:02:00] main -> implementation
+[2026-12-10 01:27:00] main -> implementation
 Consumer summary/receiveでboolを除外し、frame_seqをuint64範囲0..2**64-1で検証。bool・上限超過ケースを追加。
-[2026-12-10 14:02:00] main -> verification
+[2026-12-10 01:27:00] main -> verification
 IO_ENV Docker imageでpytest --collect-only 55 collected、日本語ID確認。pytest -v 55 passed。diff-check成功。
-[2026-12-10 14:02:00] main -> reviewer
+[2026-12-10 01:27:00] main -> reviewer
 最終再レビューを依頼。report.mdの検証数を55へ同期。
-[2026-12-10 14:08:00] reviewer -> main
+[2026-12-10 01:32:00] reviewer -> main
 最終再レビューでWarning解消を確認。Critical/Warningなし。
+[2026-12-10 01:33:00] main -> GitHub PR #46
+Commit fc8ada4 pushed to feature/19-annotated-publisher-partial. PR #46 body updated to record 55 passing tests, synthetic two-stream result, measured values and remaining limits; Draft/open preserved. Update response head fc8ada461f8ea3f1e944e8b417bb2334c255f573.[2026-12-10 01:34:00] main -> GitHub CI
+commit fc8ada461f8ea3f1e944e8b417bb2334c255f573のcombined statusはstatusesなし。pull_request workflow run #58 `PR diff check` はsuccess。
