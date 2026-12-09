@@ -260,6 +260,7 @@ def test_publish_failure_does_not_stop_worker(case: str) -> None:
         ), case
         assert publisher.attempts_updated.wait(timeout=1), case
     assert publisher.attempts == 2, case
+    assert frame_publisher.dropped_frames == 2, case
 
 
 @pytest.mark.parametrize("case", shutdown_cases)

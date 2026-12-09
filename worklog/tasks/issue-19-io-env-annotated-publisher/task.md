@@ -50,6 +50,8 @@ IO_ENVがBBOXとTrack IDを描画した最終フレームを、確定したZenoh
 - 2026-12-09: Issue #45の設計PR #47がmainへマージ済み。Zenoh 1.10.2依存、JPEGとmetadata attachmentを同一Sampleで送るPublisher、path publish event、契約テスト、独立Consumer/Publisher CLIを追加。
 - 2026-12-09: WSL2/Docker内でZenoh 1.10.2依存をlockし、IO_ENVテスト50件を収集・実行して全件成功。独立Zenoh peerコンテナ間でJPEG payloadとattachmentの同一Sample受信を確認。
 - 2026-12-09: 独立レビューの指摘を修正（optional clock_sync、RFC3339時刻、publish時刻取得位置、source_timeのdeep copy）。最終再レビューで指摘解消を確認。
-- 未達: 現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。Consumer不在や通信断・Publisher再起動時の継続挙動、複数送信元・順序・欠番の統合検証は未実施。
+- 2026-12-10: Compose network上で2つの合成PublisherとConsumerを実行したが、containerが終了code 255となり検証できず。専用Docker network上では4 Sampleを受信し、異なる2 stream、Aのsequence `[0,2,2]`、duplicate `2`、missing `1` を識別（Compose Done Whenは未達）。
+- 2026-12-10: 640x480合成JPEG 5,427 bytesを各Publisherで符号化。3件送信の一例でencode平均0.645ms/p95 0.908ms、Zenoh put API平均0.445ms/p95 1.225ms/max 1.225ms、process CPU 0.0027s、peak RSS 73,080KiB。put時間はdelivery acknowledgmentではなく、計測は合成画像・短い試験に限るためDone Whenの性能適合判断は未達。
+- 未達: 現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。Consumer不在・通信断・Publisher再起動時にIO_ENV取得・表示が継続する統合確認も未実施。
 - 追加測定: synthetic 1920x1080 JPEG q=85 encoder単体300回で平均2.028ms、p95 2.337ms。Zenoh送信と実映像は含まない。
-- 追加測定: synthetic JPEG encoder単体結果のみで、Zenoh送信、attachment生成、Consumer受信を含む送信遅延・CPU・メモリは未計測。
+- 追加測定: 合成PublisherでZenoh put API呼出時間・process CPU・peak RSSを取得したが、短い合成試験であり実運用性能評価ではない。
