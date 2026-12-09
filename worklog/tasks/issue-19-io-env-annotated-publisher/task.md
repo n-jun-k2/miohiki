@@ -47,5 +47,6 @@ IO_ENVがBBOXとTrack IDを描画した最終フレームを、確定したZenoh
 ## 実施状況
 
 - 2026-12-09: 契約非依存のJPEG化、有界キュー、sequence/drop計測、非同期送信境界を実装し、IO_ENV既存テストを含む検証を実施。
-- ブロッカー: Issue #18のメタデータ案は提案段階、Issue #45のpath設計は未完了。現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。
+- ブロッカー: Issue #18のメタデータ案は提案段階、GitHub上のIssue #45はOpenで設計Done When未達。現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。
+- 追加測定: synthetic 1920x1080 JPEG q=85 encoder単体300回で平均2.028ms、p95 2.337ms。Zenoh送信と実映像は含まない。
 - 未達: Zenoh Session/Publisher接続、同一Sample attachment、Consumer Compose検証、実負荷計測。

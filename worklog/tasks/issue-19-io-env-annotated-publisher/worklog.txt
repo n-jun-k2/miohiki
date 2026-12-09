@@ -26,3 +26,9 @@ Criticalなし。新設queue capacity 1テストでshutdown/drop/retry経路を�
 close docstringを実装挙動に合うよう修正。READMEはCRLFがHEAD・worktree双方の形式。標準diff-checkはGit for Windowsのautocrlf true下でCRをtrailing whitespaceと誤検出するため、worktree設定を変更せず `git -c core.whitespace=cr-at-eol diff --check` が成功。
 [2026-12-09] main -> GitHub PR
 部分対応のDraft PR #46を作成し、head feature/19-annotated-publisher-partial、base main、commit 613f3755f4a8b57779caf74323d16e84fe3399c3。作成後の自己レビューで8ファイルの差分と本文の未達表記を確認。head SHAのcombined statusはstatusesなし（CI check未登録）。
+[2026-12-09] main -> GitHub Issue #45
+独立ALLOW後にIssue #45を1回取得。状態Open、path設計Done Whenは全項目未完了。Publisher実装/ConsumerはIssue #45のScope外であることを確認。path attachmentは保留。
+[2026-12-09] main -> performance experiment
+IO_ENV Docker image `issue19-followup-io-env`上でsynthetic 1920x1080 imageをJPEG q=85、warmup 20回の後300回測定。平均2.028ms、p95 2.337ms、平均JPEG 104,379 bytes、wall 0.609s、process CPU 0.792s。最大RSS 66,096KiBだがwarmup後も同値で増分を分離できず。Zenoh/Capture/overlayを含まないencoder単体測定。
+[2026-12-09] main -> source investigation
+`src/`と`tests/`を検索したがBBOX/Track ID描画producerなし。Capture loopへ現行Publisherをつなぐと未描画frameをannotatedとして扱うため接続しない。
