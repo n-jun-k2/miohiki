@@ -97,6 +97,12 @@ USB機器をWSLへattachしている間、その機器はWindows側アプリか�
 
 読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)`、`run_video(video_path, frame_store)` または `run_camera(camera_id, frame_store)` とフレーム利用側で共有してください。動画・カメラの取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
 
+### IO_ENV 描画済みフレームPublisher（開発中）
+
+`io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
+
+この部品は現在、IO_ENV起動経路には接続されていません。現行IO_ENVにはBBOX/Track IDを描画する処理がなく、未描画フレームを「annotated」として誤配信しないためです。また、Issue #18の基礎契約とIssue #45のpathイベント契約は実装確定していないため、現時点の部品はwire formatやZenohに依存しない内部送信境界までです。Zenoh Sample送信と動作確認手順は契約と描画済みフレーム供給元が揃ってから追加します。
+
 ## Zenoh の動作確認
 
 Docker Engine と Docker Compose が必要です。`data/HD/`、`data/FHD/`、`data/QHD/` の `frame_001.png`〜`frame_003.png` を用意し、リポジトリのルートから実行します。各イメージは画像のコピーを `/data` に持ち、データ転送には共有 Volume や IPC を使いません。入力画像を変更した場合は再ビルドしてください。

@@ -2,3 +2,25 @@
 Issue #19を作成。
 [2026-12-01 14:12:58] assistant -> GitHub
 Issue #18/#20への依存・利用リンクを反映。
+[2026-12-09] main -> GitHub read
+独立審査ALLOW後にIssue #19を取得。現在の本文でIssue #45への依存、同一Sample attachmentのpath要件、path受信Done Whenを確認し、task.mdへ同期。
+[2026-12-09] main -> repository
+専用worktree `.worktrees/issue-19-annotated-publisher/` をorigin/main (`7fe0f55`) から作成。元のユーザー未コミット変更には触れていない。
+[2026-12-09] main -> implementation
+IO_ENVに描画済みフレーム受け取り、JPEG化、有界2枠キュー、連番・drop count、非同期送信境界を追加。キュー満杯は新規フレームをdropしsequenceを消費。Issue #18/#45のwire契約を未確定のため内部境界に限定し、IO_ENVエントリーポイントや生フレーム取得経路は未接続。
+[2026-12-09] main -> verification
+IO_ENV Docker image build成功。IO_ENV tests collect-onlyは37件、日本語ID確認。pytest -vは37 passed。Zenoh API実検査は初回依存確認のため実施したが、Zenoh依存は未確定wire契約に従いロックから削除。
+[2026-12-09] main -> blocked items
+現行mainでBBOX/Track ID描画producerなし。Issue #18の設計は提案状態、Issue #45はopenで設計未提出。Zenoh Session/Sample送信、path attachment、独立Consumer/Compose、実画像E2E、性能測定は未実施。
+[2026-12-09] reviewer -> main
+Critical: close/submit raceでsentinel後のframeが未送信になる可能性。Warning: queue full時close、timeout後再close不可、encode fail drop未計上、sync encodeによる呼出元遅延、送信失敗テスト不足。Info: encoder固定slice過剰。
+[2026-12-09] main -> reviewer findings
+lifecycle lockにより状態確認・submit/enqueueとclose/sentinelを同期。終了時のqueue残存frameはdrop計上、timeoutはTimeoutErrorとしcloseを再試行可能に修正。encode failもdrop countへ追加。send失敗2連続試行テストへ更新。同期JPEGの限界をREADMEに記載。Docker build成功、37 tests passed。修正後独立再レビューは未実施。
+[2026-12-09] reviewer -> main (re-review)
+Criticalと前回Warningの解消を確認。残Warningは満杯queue close/timeout/retry専用テスト、終了drop説明、case ID英語混在。
+[2026-12-09] main -> reviewer findings
+queue capacity 1のblocking publisherケースを追加しclose中drop・TimeoutError・回復後retryを検証。close docstringを更新しcase IDを日本語化。最終Docker build成功、pytest collect-only 38件、38 passed。
+[2026-12-09] reviewer -> main (final)
+Criticalなし。新設queue capacity 1テストでshutdown/drop/retry経路を確認。README diff-checkをCRLFを考慮した `git -c core.whitespace=cr-at-eol diff --check` で通すこと、およびclose説明の精密化を要指摘。
+[2026-12-09] main -> reviewer findings
+close docstringを実装挙動に合うよう修正。READMEはCRLFがHEAD・worktree双方の形式。標準diff-checkはGit for Windowsのautocrlf true下でCRをtrailing whitespaceと誤検出するため、worktree設定を変更せず `git -c core.whitespace=cr-at-eol diff --check` が成功。
