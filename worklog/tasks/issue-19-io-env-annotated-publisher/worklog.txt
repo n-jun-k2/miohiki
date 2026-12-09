@@ -32,3 +32,11 @@ close docstringを実装挙動に合うよう修正。READMEはCRLFがHEAD・wor
 IO_ENV Docker image `issue19-followup-io-env`上でsynthetic 1920x1080 imageをJPEG q=85、warmup 20回の後300回測定。平均2.028ms、p95 2.337ms、平均JPEG 104,379 bytes、wall 0.609s、process CPU 0.792s。最大RSS 66,096KiBだがwarmup後も同値で増分を分離できず。Zenoh/Capture/overlayを含まないencoder単体測定。
 [2026-12-09] main -> source investigation
 `src/`と`tests/`を検索したがBBOX/Track ID描画producerなし。Capture loopへ現行Publisherをつなぐと未描画frameをannotatedとして扱うため接続しない。
+2026-12-09: ユーザー指示によりDraft PR #46の作業を再開。PR #47がmainにマージ済みで、Issue #45のpath形式が利用可能。
+2026-12-09: IO_ENVへZenoh 1.10.2依存を追加し、JPEG + JSON attachmentのZenohFramePublisher、path event、独立Consumer/合成Publisher CLIを実装。
+2026-12-09: queue送信失敗をdrop countへ反映し、source_timeをtagged objectとしてdeep copy。任意clock_syncとRFC3339 UTCを検証。
+2026-12-09: IO_ENV container build成功。pytest collect-only 50件、pytest -v 50 passed。
+2026-12-09: 独立peer間でJPEG payloadとmetadata attachmentを同一Sampleから受信確認。
+2026-12-09: 独立レビューWarningへ対応。最終再レビューですべての指摘解消を確認。実描画E2E・通信断/再起動・multi-source/性能は未検証。
+2026-12-09: RFC3339 UTC timestampのT区切りを検証し、小数秒なし・ミリ秒・マイクロ秒を許可。実行用Publisher CLIのimport path・寸法型の問題を修正。
+2026-12-09: READMEの別peer Publisher/Consumer CLI手順を実行し、JPEG payload + attachment Sampleの受信成功。

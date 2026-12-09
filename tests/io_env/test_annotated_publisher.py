@@ -12,6 +12,7 @@ from io_env.annotated_publisher import (
     AnnotatedFramePublisher,
     PublishedFrame,
     PublisherSetting,
+    UnknownSourceTime,
 )
 
 
@@ -152,14 +153,38 @@ def test_submit_publishes_jpeg_and_identity(case: str) -> None:
     with frame_publisher:
         assert frame_publisher.submit(
             np.zeros((8, 8, 3), dtype=np.uint8),
-            source_time="capture:1",
+            source_time=UnknownSourceTime(kind="unknown"),
         ), case
 
     frame = publisher.samples[0]
     jpeg_payload = frame.jpeg_payload
     decoded = cv2.imdecode(np.frombuffer(jpeg_payload, dtype=np.uint8), cv2.IMREAD_COLOR)
     assert decoded is not None, case
-    assert (frame.frame_seq, frame.source_time) == (0, "capture:1"), case
+    assert (frame.frame_seq, frame.source_time) == (
+        0,
+        UnknownSourceTime(kind="unknown"),
+    ), case
+
+
+@pytest.mark.parametrize(
+    "case",
+    [pytest.param("submit後の時刻変更を隔離する", id="submit後の時刻変更を隔離する")],
+)
+def test_submit_copies_mutable_source_time(case: str) -> None:
+    """submit後のsource_time変更を送信記録から隔離する。"""
+    publisher = MemoryPublisher()
+    frame_publisher = AnnotatedFramePublisher(publisher=publisher)
+    source_time = {"kind": "capture_utc", "timestamp": "2026-12-09T01:02:03.456Z"}
+
+    with frame_publisher:
+        assert frame_publisher.submit(
+            np.zeros((8, 8, 3), dtype=np.uint8),
+            source_time=source_time,
+        ), case
+        source_time["timestamp"] = "2026-12-09T01:02:04.456Z"
+        assert publisher.samples_updated.wait(timeout=1), case
+
+    assert publisher.samples[0].source_time["timestamp"] == "2026-12-09T01:02:03.456Z", case
 
 
 @pytest.mark.parametrize(
@@ -184,7 +209,7 @@ def test_full_queue_drops_frames_and_keeps_sequence_gap(case: str) -> None:
     frame_publisher = AnnotatedFramePublisher(
         publisher=publisher,
     )
-    source_time = "capture:1"
+    source_time = UnknownSourceTime(kind="unknown")
     frame = np.zeros((8, 8, 3), dtype=np.uint8)
     frame_publisher.start()
     assert frame_publisher.submit(frame, source_time=source_time), case
@@ -227,11 +252,11 @@ def test_publish_failure_does_not_stop_worker(case: str) -> None:
     with frame_publisher:
         assert frame_publisher.submit(
             np.zeros((8, 8, 3), dtype=np.uint8),
-            source_time="capture:1",
+            source_time=UnknownSourceTime(kind="unknown"),
         ), case
         assert frame_publisher.submit(
             np.ones((8, 8, 3), dtype=np.uint8),
-            source_time="capture:2",
+            source_time=UnknownSourceTime(kind="unknown"),
         ), case
         assert publisher.attempts_updated.wait(timeout=1), case
     assert publisher.attempts == 2, case
@@ -254,9 +279,13 @@ def test_close_drops_pending_and_can_retry_after_timeout(case: str) -> None:
     )
     frame = np.zeros((8, 8, 3), dtype=np.uint8)
     frame_publisher.start()
-    assert frame_publisher.submit(frame, source_time="capture:1"), case
+    assert frame_publisher.submit(
+        frame, source_time=UnknownSourceTime(kind="unknown")
+    ), case
     assert publisher.started.wait(timeout=1), case
-    assert frame_publisher.submit(frame, source_time="capture:2"), case
+    assert frame_publisher.submit(
+        frame, source_time=UnknownSourceTime(kind="unknown")
+    ), case
 
     with pytest.raises(TimeoutError, match="Publisher worker"):
         frame_publisher.close()

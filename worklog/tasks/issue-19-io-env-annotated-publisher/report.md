@@ -1,37 +1,37 @@
-# Issue #19 作業途中報告
+# Issue #19 作業報告（PR #46 継続）
 
-## 実施内容
+## 実装
 
-描画済みフレームを受けるJPEG化とbounded queueの内部部品、sequence/drop計測、非同期送信境界を追加した。キューは最大2フレームを保持し、満杯時は新規フレームをdropしてsequence欠番とdrop countを残す。READMEには開発中APIと未接続理由を記載した。
+- `AnnotatedFramePublisher`: 描画済みフレームをJPEG化し、最大2枚の非同期queueへ投入。queue full、encode失敗、shutdown時の破棄、送信例外をdropとして計上し、sequence欠番を残す。
+- `ZenohFramePublisher`: Zenoh 1.10.2のSession/Publisherを再利用。keyは `miohiki/io-env/annotated-frames/v1/{io_env_id}/{camera_id}/{publisher_session_id}`。JPEG payloadとUTF-8 compact JSON attachmentを同じSampleで送信。
+- attachment: Issue #18 identityとsource_time、寸法、overlay profileに加え、Issue #45の `{service, action, at}` path eventを格納。publish API呼び出し直前のUTC時刻を記録。
+- Consumer/合成Publisher CLIを追加し、既存Dockerイメージを利用した別peer受信手順をREADMEへ追加。
+- 現行IO_ENVにはBBOX/Track ID描画producerがないため、Capture生フレームを送信経路へ接続していない。
 
 ## 検証
 
-- IO_ENV Docker image build: 成功。
-- pytest collect-only: 最終38件収集、日本語IDを確認。
-- IO_ENV pytest -v: 最終38 passed。
-- 追加性能測定: IO_ENV Docker上で1920x1080 synthetic frame 300枚をJPEG quality 85で符号化。warmup 20枚後、平均2.028 ms/frame、p95 2.337 ms/frame、平均104,379 bytes/frame、壁時計0.609 s、process CPU 0.792 s。Zenoh送信とCaptureを含まない参考測定。
-- メモリ: process peak RSS 66,096 KiB。warmup後の基準値も同じであり、encoder追加分を分離できなかったためメモリ使用量の完了判定には使わない。
-- 独立レビューでCriticalとWarningを受けて修正。再レビューでCriticalと前回Warningの解消を確認し、終了経路の専用テスト・説明・case IDを追加修正して再検証済み。
-- 独立レビュー: Critical 1件・Warning複数・Info 1件を受けて修正。最終レビューでCriticalなしを確認。終了経路テスト・docstring・case IDも修正し、再検証済み。
-- 独立したZenoh Consumer、Sessionの再起動、同一Sample attachment、実描画フレームE2E、性能測定: 未実施。
+- WSL2/DockerでIO_ENV lockを更新し、イメージbuild成功。
+- `pytest --collect-only -q`: 50 tests collected、日本語case ID確認。
+- `pytest -v`: 50 passed。
+- 独立Zenoh peerのConsumerで合成Sampleを受信。JPEG payloadと同一Sampleのattachmentからkey、stream identity、unknown source_time、frame_seq、寸法、`io_env/publish/at` を確認。
+- READMEの独立Consumer/合成Publisher CLIを別peer containerで実行。JPEG payloadとmetadata attachmentを受信し、手順の実動作を確認。
+- source_timeのRFC3339 UTC形式（小数秒あり/なし）、clock_sync任意field、負のuncertainty拒否をテスト。
+- 以前のsynthetic JPEG encoder単体測定: 1920x1080、quality 85、warmup 20後300回、平均2.028ms/frame、p95 2.337ms、平均104,379 bytes。Zenoh送信・実Capture・overlayを含まない。
 
-## 未達と依存
+## 独立レビュー
 
-- Issue #18設計は提案段階、Issue #45は未完了。このためZenoh key、attachment、path event、Sample送信契約を実装していない。
-- Issue #45はGitHub上でOpen、Done When未達。path契約設計ができるまでattachment組立てを保留する。
-- 現行IO_ENVにBBOX/Track ID描画producerが存在しない。Capture生フレームをannotatedとして誤配信しないため、実行経路にPublisherを接続していない。
-- この状態ではIssue #19のDone Whenを満たさず、部分実装として扱う。
+- Warningを受け、clock_syncの任意field保持、RFC3339検証、path時刻取得タイミング、queue投入時のsource_time deep copyを修正。
+- 再レビューでRFC3339小数秒なしの有効例を許容する指摘を受け、正規の `T...Z` 形式を受け入れる修正を追加。
+- 再レビューで出たRFC3339の小数秒精度制約を除き、`T...Z`形式・日時値の検証を維持。小数秒なし、ミリ秒、マイクロ秒をテストで確認。最終レビューで前回Warningの解消を確認。
+
+## 未達・制約
+
+- 実際のIO_ENV描画済みフレームから独立ConsumerまでのE2E。現行に描画producerがない。
+- Consumer不在、通信断、Publisher再起動中のIO_ENV取得・表示継続確認。
+- 複数Publisherの接続、順序、重複/欠番統合試験。
+- Zenoh送信込みの遅延、CPU、メモリ測定。従来測定はencoder単体。
 
 ## 提出
 
-- Draft PR: https://github.com/n-jun-k2/miohiki/pull/46
-- 実装commit: `613f3755f4a8b57779caf74323d16e84fe3399c3`
-- PR head SHA: `613f3755f4a8b57779caf74323d16e84fe3399c3`
-- GitHub combined status: status checksなし。
-
-## 再開点
-
-1. Issue #18の基本メタデータ契約を実装対象として確定する。
-2. Issue #45のpath形式が確定したらSample attachmentを実装する。
-3. 描画済みフレームproducerとの接続点を決める。描画自体はこのIssueのPublisherが担わない。
-4. Zenoh Session/Publisher/ConsumerのCompose round-trip、異常系、CPU/memory/遅延と実画像E2Eを検証する。
+- Draft PR #46: https://github.com/n-jun-k2/miohiki/pull/46
+- PR mergeは実施していない。Issue #19は部分対応。

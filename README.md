@@ -101,7 +101,37 @@ USB機器をWSLへattachしている間、その機器はWindows側アプリか�
 
 `io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
 
-この部品は現在、IO_ENV起動経路には接続されていません。現行IO_ENVにはBBOX/Track IDを描画する処理がなく、未描画フレームを「annotated」として誤配信しないためです。また、Issue #18の基礎契約とIssue #45のpathイベント契約は実装確定していないため、現時点の部品はwire formatやZenohに依存しない内部送信境界までです。Zenoh Sample送信と動作確認手順は契約と描画済みフレーム供給元が揃ってから追加します。
+`io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法と、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
+
+接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
+
+独立Consumer受信の開発確認では、同一Docker network上の別コンテナを使います。Publisherの実際のカメラ入力・描画producerをまだ持たないため、このコマンド例は契約確認用の合成フレームです。ConsumerとPublisherは別ターミナルで実行します。
+
+```bash
+docker compose build service-a io-env
+docker network create issue19-zenoh-check
+docker run --rm --network issue19-zenoh-check \
+  -v "$PWD/tests/io_env:/tests/io_env:ro" \
+  --entrypoint python miohiki-service-a \
+  /tests/io_env/zenoh_frame_consumer.py \
+  --endpoint tcp/io-env-publisher:7447 \
+  --key 'miohiki/io-env/annotated-frames/v1/**'
+```
+
+別ターミナルで次のPublisherを実行します。
+
+```bash
+docker run --rm --network issue19-zenoh-check --network-alias io-env-publisher \\
+  -e PYTHONPATH=/app \\
+  -v "$PWD/tests/io_env:/tests/io_env:ro" \\
+  -v "$PWD/src/io_env:/app/io_env:ro" \\
+  --entrypoint python miohiki-io-env \\
+  /tests/io_env/zenoh_frame_publisher.py
+```
+
+ConsumerがSampleを受信して終了した後、`docker network rm issue19-zenoh-check` でnetworkを削除します。
+
+このPublisherは `AnnotatedFramePublisher` に送信先として渡せますが、現行IO_ENV起動経路にはまだ接続されていません。現行アプリにBBOX/Track IDを描画するproducerがないため、未描画フレームをannotatedとして配信しない状態を保っています。従ってこの変更で確認できるのはモジュール境界までで、実IO_ENVの描画済みフレームからのE2Eは未達です。
 
 ## Zenoh の動作確認
 

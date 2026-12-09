@@ -18,7 +18,7 @@ IO_ENVがBBOXとTrack IDを描画した最終フレームを、確定したZenoh
 - Issue #13: IO_ENVの動画取得・表示。https://github.com/n-jun-k2/miohiki/issues/13
 - `src/io_env/`、`src/common/zenoh_frames.py`、`compose.yaml`、`docker/io-env/Dockerfile`：Publisherの実装箇所、Zenoh PoC、実行環境。
 - Issue #18: Zenohフレーム記録向けメタデータ契約。https://github.com/n-jun-k2/miohiki/issues/18
-- Issue #45: Zenohフレームの処理経路メタデータ契約を設計する。https://github.com/n-jun-k2/miohiki/issues/45
+- Issue #45: Zenohフレームの処理経路メタデータ契約（PR #47でmainへ反映済み）。https://github.com/n-jun-k2/miohiki/issues/45
 - Issue #20: REC_ENVでZenoh経由の描画済みフレームを記録する。https://github.com/n-jun-k2/miohiki/issues/20
 
 ## Constraints
@@ -36,17 +36,20 @@ IO_ENVがBBOXとTrack IDを描画した最終フレームを、確定したZenoh
 
 - [ ] メタデータ契約に従い、複数IO_ENVを識別できる連続フレームPublisherを実装する。
 - [ ] 送信payloadが描画済みフレームと整合し、連番・時刻・カメラ／実行識別子等が契約どおりである。
-- [ ] 各SampleのattachmentにIssue #45の契約どおりIO_ENVのpublish path要素が含まれ、画像payloadと同一SampleからConsumerが受信できる。
+- [x] 各SampleのattachmentにIssue #45の契約どおりIO_ENVのpublish path要素が含まれ、画像payloadと同一SampleからConsumerが受信できる。
 - [ ] Consumer未接続、Zenoh通信エラー、Publisher停止・再起動を検証し、IO_ENV取得・表示の継続を確認する。
-- [ ] キューを設ける場合、上限、overflow時の動作、drop/sequenceカウンターを定義して検証する。
+- [x] キューを設ける場合、上限、overflow時の動作、drop/sequenceカウンターを定義して検証する。
 - [ ] Compose上で独立した受信テストConsumerと接続し、複数送信元、順序、重複／欠番識別を検証する。
 - [ ] JPEG符号化回数、フレーム送信遅延、CPU／メモリ利用量を測定し、軽量性に関する制約との適合を報告する。
-- [ ] 単体テストと異常系テストを追加し、READMEにPublisher設定、起動、キー・形式、pathメタデータを含む動作確認方法を記載する。
+- [x] 単体テストと異常系テストを追加し、READMEにPublisher設定、起動、キー・形式、pathメタデータを含む動作確認方法を記載する。
 - [ ] 実IO_ENVの描画済みフレームから独立ConsumerへのE2E確認結果と未検証事項を記録する。
 
 ## 実施状況
 
 - 2026-12-09: 契約非依存のJPEG化、有界キュー、sequence/drop計測、非同期送信境界を実装し、IO_ENV既存テストを含む検証を実施。
-- ブロッカー: Issue #18のメタデータ案は提案段階、GitHub上のIssue #45はOpenで設計Done When未達。現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。
+- 2026-12-09: Issue #45の設計PR #47がmainへマージ済み。Zenoh 1.10.2依存、JPEGとmetadata attachmentを同一Sampleで送るPublisher、path publish event、契約テスト、独立Consumer/Publisher CLIを追加。
+- 2026-12-09: WSL2/Docker内でZenoh 1.10.2依存をlockし、IO_ENVテスト50件を収集・実行して全件成功。独立Zenoh peerコンテナ間でJPEG payloadとattachmentの同一Sample受信を確認。
+- 2026-12-09: 独立レビューの指摘を修正（optional clock_sync、RFC3339時刻、publish時刻取得位置、source_timeのdeep copy）。最終再レビューで指摘解消を確認。
+- 未達: 現行IO_ENVにBBOX/Track ID描画producerがなく、描画済み入力・実IO_ENV E2Eを検証できない。Consumer不在や通信断・Publisher再起動時の継続挙動、複数送信元・順序・欠番の統合検証は未実施。
 - 追加測定: synthetic 1920x1080 JPEG q=85 encoder単体300回で平均2.028ms、p95 2.337ms。Zenoh送信と実映像は含まない。
-- 未達: Zenoh Session/Publisher接続、同一Sample attachment、Consumer Compose検証、実負荷計測。
+- 追加測定: synthetic JPEG encoder単体結果のみで、Zenoh送信、attachment生成、Consumer受信を含む送信遅延・CPU・メモリは未計測。

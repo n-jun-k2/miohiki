@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+from copy import deepcopy
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
-from typing import Protocol
+from typing import Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 import cv2
 import numpy as np
@@ -50,6 +51,71 @@ class FrameEncoding(StrEnum):
     JPEG = ".jpg"
 
 
+class SourceTimeKind(StrEnum):
+    """フレームmetadataが識別するsource timeのdomain。"""
+
+    CAPTURE_UTC = "capture_utc"
+    MEDIA_PTS = "media_pts"
+    DEVICE_CLOCK = "device_clock"
+    UNKNOWN = "unknown"
+
+
+class TimeBase(TypedDict):
+    """PTSやdevice tickを秒へ換算する整数比。"""
+
+    num: int
+    den: int
+
+
+class ClockSync(TypedDict):
+    """source clockのUTC同期状態と誤差。"""
+
+    state: Literal["synced", "unsynced", "unknown"]
+    uncertainty_ns: int
+
+
+class CaptureUtcSourceTime(TypedDict):
+    """sourceが実capture UTCを提供する場合の時刻。"""
+
+    kind: Literal["capture_utc"]
+    timestamp: str
+    clock_sync: NotRequired[ClockSync]
+
+
+class MediaPtsSourceTime(TypedDict):
+    """動画sourceのpresentation timestamp。"""
+
+    kind: Literal["media_pts"]
+    ticks: int
+    time_base: TimeBase
+    provenance: Literal["measured", "derived"]
+    clock_sync: NotRequired[ClockSync]
+
+
+class DeviceClockSourceTime(TypedDict):
+    """UTCへ変換できないdevice clockの時刻。"""
+
+    kind: Literal["device_clock"]
+    ticks: int
+    clock_id: str
+    time_base: TimeBase
+    clock_sync: NotRequired[ClockSync]
+
+
+class UnknownSourceTime(TypedDict):
+    """source timeが提供されない場合の値。"""
+
+    kind: Literal["unknown"]
+
+
+SourceTime: TypeAlias = (
+    CaptureUtcSourceTime
+    | MediaPtsSourceTime
+    | DeviceClockSourceTime
+    | UnknownSourceTime
+)
+
+
 class FrameImage(Protocol):
     """OpenCVに渡せる画像の最小型。"""
 
@@ -70,8 +136,10 @@ class PublishedFrame:
     """符号化済みフレームと基本識別情報。"""
 
     frame_seq: int
-    source_time: str
+    source_time: SourceTime
     jpeg_payload: bytes
+    width_px: int
+    height_px: int
 
 
 class FramePublisher(Protocol):
@@ -163,7 +231,7 @@ class AnnotatedFramePublisher:
 
     @property
     def dropped_frames(self) -> int:
-        """キュー満杯で破棄したフレーム数を返す。
+        """符号化、キュー、shutdown、送信失敗でdropした数を返す。
 
         Args:
             なし。
@@ -198,13 +266,13 @@ class AnnotatedFramePublisher:
         self,
         frame: FrameImage,
         *,
-        source_time: str,
+        source_time: SourceTime,
     ) -> bool:
         """描画済みフレームをJPEG化してキューへ追加する。
 
         Args:
             frame: BBOXとTrack IDの描画が完了したフレーム。
-            source_time: 呼び出し側が定める撮影時刻表現。
+            source_time: Issue #18契約に従うdomain付きsource時刻。
 
         Returns:
             キューへ追加した場合はTrue。JPEG失敗・満杯時はdropとしてFalse。
@@ -215,12 +283,12 @@ class AnnotatedFramePublisher:
             with self._submit_lock:
                 return self._submit_ordered(frame, source_time=source_time)
 
-    def _submit_ordered(self, frame: FrameImage, *, source_time: str) -> bool:
+    def _submit_ordered(self, frame: FrameImage, *, source_time: SourceTime) -> bool:
         """複数producerのsubmitを連番順に符号化してキューへ追加する。
 
         Args:
             frame: JPEG化する描画済みフレーム。
-            source_time: 呼び出し側が定める撮影時刻表現。
+            source_time: Issue #18契約に従うdomain付きsource時刻。
 
         Returns:
             キューへ追加した場合はTrue。
@@ -230,8 +298,14 @@ class AnnotatedFramePublisher:
                 raise OverflowError("frame_seqがuint64上限に達しました")
             frame_seq = self._next_frame_seq
             self._next_frame_seq += 1
+        image = np.asarray(frame)
+        if image.ndim not in (2, 3) or image.shape[0] <= 0 or image.shape[1] <= 0:
+            LOGGER.error("フレームの次元が不正です: seq=%s", frame_seq)
+            self._increment_dropped_frames()
+            return False
+
         encoded, jpeg = cv2.imencode(
-            FrameEncoding.JPEG, frame, self._encoding_parameters()
+            FrameEncoding.JPEG, image, self._encoding_parameters()
         )
         if not encoded:
             LOGGER.error("フレームをJPEGへ変換できません: seq=%s", frame_seq)
@@ -240,8 +314,10 @@ class AnnotatedFramePublisher:
 
         frame_record = PublishedFrame(
             frame_seq=frame_seq,
-            source_time=source_time,
+            source_time=deepcopy(source_time),
             jpeg_payload=jpeg.tobytes(),
+            width_px=int(image.shape[1]),
+            height_px=int(image.shape[0]),
         )
         try:
             self._queue.put_nowait(frame_record)
@@ -323,6 +399,7 @@ class AnnotatedFramePublisher:
             try:
                 self._publisher.publish(frame_record)
             except Exception:
+                self._increment_dropped_frames()
                 LOGGER.exception(
                     "Zenohへのフレーム送信に失敗しました: seq=%s",
                     frame_record.frame_seq,
