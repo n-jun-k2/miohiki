@@ -2,6 +2,7 @@
 
 - Issue: [#45 Zenohフレームの処理経路メタデータ契約を設計する](https://github.com/n-jun-k2/miohiki/issues/45)
 - 状態: 設計提案を作成。実装は行っていない。
+- Pull Request: [#47 設計案](https://github.com/n-jun-k2/miohiki/pull/47)（レビュー待ち）
 
 ## 成果
 
