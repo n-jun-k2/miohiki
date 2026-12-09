@@ -40,3 +40,6 @@ IO_ENV Docker image `issue19-followup-io-env`上でsynthetic 1920x1080 imageをJ
 2026-12-09: 独立レビューWarningへ対応。最終再レビューですべての指摘解消を確認。実描画E2E・通信断/再起動・multi-source/性能は未検証。
 2026-12-09: RFC3339 UTC timestampのT区切りを検証し、小数秒なし・ミリ秒・マイクロ秒を許可。実行用Publisher CLIのimport path・寸法型の問題を修正。
 2026-12-09: READMEの別peer Publisher/Consumer CLI手順を実行し、JPEG payload + attachment Sampleの受信成功。
+2026-12-09: コミット a790766897608ac9fdd92f8255bfdf330b001aa2 をPR #46のsource branchへfast-forward push。
+2026-12-09: PR #46をopen/Draft/mergeableのまま維持し、旧状況だった本文を実装・50 tests・peer受信・未達条件に更新。
+2026-12-09: push SHAのcombined statusにstatus checkなし。pull_request Actions run #55 `PR diff check` はsuccess。

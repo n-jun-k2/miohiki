@@ -16,6 +16,8 @@
 - 独立Zenoh peerのConsumerで合成Sampleを受信。JPEG payloadと同一Sampleのattachmentからkey、stream identity、unknown source_time、frame_seq、寸法、`io_env/publish/at` を確認。
 - READMEの独立Consumer/合成Publisher CLIを別peer containerで実行。JPEG payloadとmetadata attachmentを受信し、手順の実動作を確認。
 - source_timeのRFC3339 UTC形式（小数秒あり/なし）、clock_sync任意field、負のuncertainty拒否をテスト。
+- PR #46へpushし、Draftを維持して本文を最新実装へ更新。
+- GitHub combined status: status checkなし。Actions workflow run #55 `PR diff check`: success。
 - 以前のsynthetic JPEG encoder単体測定: 1920x1080、quality 85、warmup 20後300回、平均2.028ms/frame、p95 2.337ms、平均104,379 bytes。Zenoh送信・実Capture・overlayを含まない。
 
 ## 独立レビュー
