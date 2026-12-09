@@ -19,6 +19,13 @@
 - 現行IO_ENVにBBOX/Track ID描画producerが存在しない。Capture生フレームをannotatedとして誤配信しないため、実行経路にPublisherを接続していない。
 - この状態ではIssue #19のDone Whenを満たさず、部分実装として扱う。
 
+## 提出
+
+- Draft PR: https://github.com/n-jun-k2/miohiki/pull/46
+- 実装commit: `613f3755f4a8b57779caf74323d16e84fe3399c3`
+- PR head SHA: `613f3755f4a8b57779caf74323d16e84fe3399c3`
+- GitHub combined status: status checksなし。
+
 ## 再開点
 
 1. Issue #18の基本メタデータ契約を実装対象として確定する。

@@ -24,3 +24,5 @@ queue capacity 1のblocking publisherケースを追加しclose中drop・Timeout
 Criticalなし。新設queue capacity 1テストでshutdown/drop/retry経路を確認。README diff-checkをCRLFを考慮した `git -c core.whitespace=cr-at-eol diff --check` で通すこと、およびclose説明の精密化を要指摘。
 [2026-12-09] main -> reviewer findings
 close docstringを実装挙動に合うよう修正。READMEはCRLFがHEAD・worktree双方の形式。標準diff-checkはGit for Windowsのautocrlf true下でCRをtrailing whitespaceと誤検出するため、worktree設定を変更せず `git -c core.whitespace=cr-at-eol diff --check` が成功。
+[2026-12-09] main -> GitHub PR
+部分対応のDraft PR #46を作成し、head feature/19-annotated-publisher-partial、base main、commit 613f3755f4a8b57779caf74323d16e84fe3399c3。作成後の自己レビューで8ファイルの差分と本文の未達表記を確認。head SHAのcombined statusはstatusesなし（CI check未登録）。
