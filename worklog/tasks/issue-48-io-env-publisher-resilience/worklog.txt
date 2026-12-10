@@ -1,0 +1,12 @@
+[2026-12-10] main -> repository
+Issue #48の重複確認では専用Publisher障害回復Issueは見つからず、Issue #48を作成。作業ブランチは最新mainを起点にし、Publisherソースが未マージのためPR #46 branchを依存として取り込んだ。
+[2026-12-10] main -> design
+Consumer不在はPub/Subのackがなく自動検出不能。失敗frameは再送せずdropし、failure/drop counterとexception logで観測。Publisher生成・JPEG encode・送信はworkerで行い、再生成は指数backoff 1/2/4/8秒とする方針。
+[2026-12-10] main -> implementation
+worker側JPEG encodeとlazy publisher factory、再生成backoff、encoding/init/send/close/drop/successful API-call counterを追加中。Zenoh declare/undeclare失敗時のcleanupも扱う。
+[2026-12-10] main -> verification
+実IO_ENVにBBOX/Track ID描画producerがなく、capture/displayへのPublisher接続は行わない。制御されたqueue/worker/Zenoh fake試験で非干渉を確認し、実機統合は未達として扱う。
+[2026-12-10] main -> verification
+io-env既存Dockerでcollect-only 62件、pytest -v 62 passed。build io-envも成功。最初の最新テストではdrop期待値2箇所が不一致だったため、満杯dropのみ1、close時追加dropを含むcaseは2とし、最終再実行で成功。
+[2026-12-10] main -> report
+report.mdを作成し、Consumer不在/実通信断の未検証、PR #46依存、Draft PRと独立レビューが未完了であることを明記。Issue Done Whenは根拠がある2項目のみ達成として記録。
