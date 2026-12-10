@@ -97,6 +97,61 @@ USB機器をWSLへattachしている間、その機器はWindows側アプリか�
 
 読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)`、`run_video(video_path, frame_store)` または `run_camera(camera_id, frame_store)` とフレーム利用側で共有してください。動画・カメラの取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
 
+### IO_ENV 描画済みフレームPublisher（開発中）
+
+`io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
+
+`io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法と、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
+
+接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
+
+独立Consumer受信の開発確認では、既存イメージをビルドし、専用Docker network上にConsumerと複数IO_ENV peerを起動します。Publisherの実カメラ入力・描画producerはまだないため、合成JPEGでkey、attachment、source別連番を検証します。
+
+Consumerを先に起動します。Publisher A/Bそれぞれのendpointへ接続し、計4 Sampleを待ち受けます。
+
+```bash
+docker compose -p issue19-zenoh build service-a io-env
+docker network create issue19-peer-check
+docker run --detach --name issue19-consumer --network issue19-peer-check \
+  -v "$PWD/tests/io_env:/tests/io_env:ro" issue19-zenoh-service-a \
+  python /tests/io_env/zenoh_frame_consumer.py \
+  --endpoint tcp/issue19-publisher-a:7447 \
+  --endpoint tcp/issue19-publisher-b:7448 \
+  --count 4 --minimum-streams 2 \
+  --key 'miohiki/io-env/annotated-frames/v1/**'
+```
+
+専用Docker networkのPublisher Aはsequence `0,2,2` を送り、欠番 `1` と重複 `2` を作ります。
+
+```bash
+docker run --detach --name issue19-publisher-a \
+  --network issue19-peer-check --network-alias issue19-publisher-a \
+  -e PYTHONPATH=/app \
+  -v "$PWD/tests/io_env:/tests/io_env:ro" \
+  issue19-zenoh-io-env \
+  python /tests/io_env/zenoh_frame_publisher.py \
+  --io-env-id io-a --listen-endpoint tcp/0.0.0.0:7447 \
+  --frame-sequences 0,2,2 --startup-delay-seconds 10 --keep-open-seconds 30
+```
+
+Publisher Bは別 endpointでConsumerへ直接接続し、別の送信元として1 Sampleを送ります。
+
+```bash
+docker run --rm --name issue19-publisher-b \
+  --network issue19-peer-check --network-alias issue19-publisher-b \
+  -e PYTHONPATH=/app \
+  -v "$PWD/tests/io_env:/tests/io_env:ro" \
+  issue19-zenoh-io-env \
+  python /tests/io_env/zenoh_frame_publisher.py \
+  --io-env-id io-b --listen-endpoint tcp/0.0.0.0:7448 \
+  --frame-sequences 0 --startup-delay-seconds 10 --keep-open-seconds 3
+```
+
+Consumerはstream別のframe sequence、重複sequence、missing rangeをJSON summaryで表示します。Publisherの再起動試験はこの手順に含みません。
+
+Consumer未接続の状態でPublisher CLIを実行すると、各フレームのJPEG encode回数と平均/p95時間、Zenoh `put` 呼び出しの平均/p95/max時間、process CPU時間、peak RSSを出力します。`put` はdelivery acknowledgmentではなく、測定結果は合成640x480画像の送信側値です。実描画映像と受信配達時間の性能を示すものではありません。確認後、`docker rm -f issue19-consumer issue19-publisher-a issue19-publisher-b` と `docker network rm issue19-peer-check` で名前付きtest containerと専用networkを削除します。
+このPublisherは `AnnotatedFramePublisher` に送信先として渡せますが、現行IO_ENV起動経路にはまだ接続されていません。現行アプリにBBOX/Track IDを描画するproducerがないため、未描画フレームをannotatedとして配信しない状態を保っています。従ってこの変更で確認できるのはモジュール境界までで、実IO_ENVの描画済みフレームからのE2Eは未達です。
+
 ## Zenoh の動作確認
 
 Docker Engine と Docker Compose が必要です。`data/HD/`、`data/FHD/`、`data/QHD/` の `frame_001.png`〜`frame_003.png` を用意し、リポジトリのルートから実行します。各イメージは画像のコピーを `/data` に持ち、データ転送には共有 Volume や IPC を使いません。入力画像を変更した場合は再ビルドしてください。

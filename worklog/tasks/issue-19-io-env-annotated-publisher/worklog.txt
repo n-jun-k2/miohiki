@@ -2,3 +2,70 @@
 Issue #19を作成。
 [2026-12-01 14:12:58] assistant -> GitHub
 Issue #18/#20への依存・利用リンクを反映。
+[2026-12-09] main -> GitHub read
+独立審査ALLOW後にIssue #19を取得。現在の本文でIssue #45への依存、同一Sample attachmentのpath要件、path受信Done Whenを確認し、task.mdへ同期。
+[2026-12-09] main -> repository
+専用worktree `.worktrees/issue-19-annotated-publisher/` をorigin/main (`7fe0f55`) から作成。元のユーザー未コミット変更には触れていない。
+[2026-12-09] main -> implementation
+IO_ENVに描画済みフレーム受け取り、JPEG化、有界2枠キュー、連番・drop count、非同期送信境界を追加。キュー満杯は新規フレームをdropしsequenceを消費。Issue #18/#45のwire契約を未確定のため内部境界に限定し、IO_ENVエントリーポイントや生フレーム取得経路は未接続。
+[2026-12-09] main -> verification
+IO_ENV Docker image build成功。IO_ENV tests collect-onlyは37件、日本語ID確認。pytest -vは37 passed。Zenoh API実検査は初回依存確認のため実施したが、Zenoh依存は未確定wire契約に従いロックから削除。
+[2026-12-09] main -> blocked items
+現行mainでBBOX/Track ID描画producerなし。Issue #18の設計は提案状態、Issue #45はopenで設計未提出。Zenoh Session/Sample送信、path attachment、独立Consumer/Compose、実画像E2E、性能測定は未実施。
+[2026-12-09] reviewer -> main
+Critical: close/submit raceでsentinel後のframeが未送信になる可能性。Warning: queue full時close、timeout後再close不可、encode fail drop未計上、sync encodeによる呼出元遅延、送信失敗テスト不足。Info: encoder固定slice過剰。
+[2026-12-09] main -> reviewer findings
+lifecycle lockにより状態確認・submit/enqueueとclose/sentinelを同期。終了時のqueue残存frameはdrop計上、timeoutはTimeoutErrorとしcloseを再試行可能に修正。encode failもdrop countへ追加。send失敗2連続試行テストへ更新。同期JPEGの限界をREADMEに記載。Docker build成功、37 tests passed。修正後独立再レビューは未実施。
+[2026-12-09] reviewer -> main (re-review)
+Criticalと前回Warningの解消を確認。残Warningは満杯queue close/timeout/retry専用テスト、終了drop説明、case ID英語混在。
+[2026-12-09] main -> reviewer findings
+queue capacity 1のblocking publisherケースを追加しclose中drop・TimeoutError・回復後retryを検証。close docstringを更新しcase IDを日本語化。最終Docker build成功、pytest collect-only 38件、38 passed。
+[2026-12-09] reviewer -> main (final)
+Criticalなし。新設queue capacity 1テストでshutdown/drop/retry経路を確認。README diff-checkをCRLFを考慮した `git -c core.whitespace=cr-at-eol diff --check` で通すこと、およびclose説明の精密化を要指摘。
+[2026-12-09] main -> reviewer findings
+close docstringを実装挙動に合うよう修正。READMEはCRLFがHEAD・worktree双方の形式。標準diff-checkはGit for Windowsのautocrlf true下でCRをtrailing whitespaceと誤検出するため、worktree設定を変更せず `git -c core.whitespace=cr-at-eol diff --check` が成功。
+[2026-12-09] main -> GitHub PR
+部分対応のDraft PR #46を作成し、head feature/19-annotated-publisher-partial、base main、commit 613f3755f4a8b57779caf74323d16e84fe3399c3。作成後の自己レビューで8ファイルの差分と本文の未達表記を確認。head SHAのcombined statusはstatusesなし（CI check未登録）。
+[2026-12-09] main -> GitHub Issue #45
+独立ALLOW後にIssue #45を1回取得。状態Open、path設計Done Whenは全項目未完了。Publisher実装/ConsumerはIssue #45のScope外であることを確認。path attachmentは保留。
+[2026-12-09] main -> performance experiment
+IO_ENV Docker image `issue19-followup-io-env`上でsynthetic 1920x1080 imageをJPEG q=85、warmup 20回の後300回測定。平均2.028ms、p95 2.337ms、平均JPEG 104,379 bytes、wall 0.609s、process CPU 0.792s。最大RSS 66,096KiBだがwarmup後も同値で増分を分離できず。Zenoh/Capture/overlayを含まないencoder単体測定。
+[2026-12-09] main -> source investigation
+`src/`と`tests/`を検索したがBBOX/Track ID描画producerなし。Capture loopへ現行Publisherをつなぐと未描画frameをannotatedとして扱うため接続しない。
+2026-12-09: ユーザー指示によりDraft PR #46の作業を再開。PR #47がmainにマージ済みで、Issue #45のpath形式が利用可能。
+2026-12-09: IO_ENVへZenoh 1.10.2依存を追加し、JPEG + JSON attachmentのZenohFramePublisher、path event、独立Consumer/合成Publisher CLIを実装。
+2026-12-09: queue送信失敗をdrop countへ反映し、source_timeをtagged objectとしてdeep copy。任意clock_syncとRFC3339 UTCを検証。
+2026-12-09: IO_ENV container build成功。pytest collect-only 50件、pytest -v 50 passed。
+2026-12-09: 独立peer間でJPEG payloadとmetadata attachmentを同一Sampleから受信確認。
+2026-12-09: 独立レビューWarningへ対応。最終再レビューですべての指摘解消を確認。実描画E2E・通信断/再起動・multi-source/性能は未検証。
+2026-12-09: RFC3339 UTC timestampのT区切りを検証し、小数秒なし・ミリ秒・マイクロ秒を許可。実行用Publisher CLIのimport path・寸法型の問題を修正。
+2026-12-09: READMEの別peer Publisher/Consumer CLI手順を実行し、JPEG payload + attachment Sampleの受信成功。
+2026-12-09: コミット a790766897608ac9fdd92f8255bfdf330b001aa2 をPR #46のsource branchへfast-forward push。
+2026-12-09: PR #46をopen/Draft/mergeableのまま維持し、旧状況だった本文を実装・50 tests・peer受信・未達条件に更新。
+2026-12-09: push SHAのcombined statusにstatus checkなし。pull_request Actions run #55 `PR diff check` はsuccess。
+2026-12-10: Consumer CLIを複数endpoint対応に拡張し、stream別sequence・duplicate・missing rangeをsummary出力。集計関数の日本語ケーステストを追加。
+2026-12-10: IO_ENV Docker image内でpytest --collect-only 51 tests、日本語ID確認。pytest -v 51 passed。
+2026-12-10: Compose network上の複数service試験が255終了したため、独立Docker networkで再実施。合成Publisher 2つとConsumer間で4 Sample/2 stream受信成功。Aのsequence [0,2,2] からduplicate 2とmissing 1を識別。
+2026-12-10: 640x480合成JPEG(5,427 bytes)を測定。3送信例でJPEG encode平均0.645ms/p95 0.908ms、Zenoh put API平均0.445ms/p95/max 1.225ms、process CPU 0.0027s、peak RSS 73,080KiB。実映像・delivery ackなしの参考値。
+2026-12-10: 実描画producerがないため、実IO_ENV E2E、通信断/Consumer不在/再起動下の取得表示継続、運用性能判断は引き続き未達と明記。
+[2026-12-10 01:25:00] main -> repository
+Follow-up reviewer Warningを反映。Compose Done Whenの原文を保って未チェックに戻し、専用network成功は補助結果、Compose network 255終了は失敗として分離。
+[2026-12-10 01:25:00] main -> implementation
+Consumerでattachment JSON object、必須identity/sequence、non-negative integer sequence、key/identity一致を検証。欠損fieldと負sequenceの集計テストを追加。
+[2026-12-10 01:25:00] main -> verification
+IO_ENV Docker imageでpytest --collect-only 53 collected、日本語case IDを確認。pytest -v 53 passed。git diff --check成功。
+[2026-12-10 01:25:00] main -> reviewer
+Independent follow-up reviewを依頼し再回答待ち。Compose service間試験は255終了のため未達。専用networkでのmulti-publisher受信・sequence検出のみ成功。
+[2026-12-10 01:27:00] reviewer -> main
+Second review: Done When/README Compose表記は修正確認。Warning: frame_seq uint64上限とbool拒否不足、reportテスト件数古い。
+[2026-12-10 01:27:00] main -> implementation
+Consumer summary/receiveでboolを除外し、frame_seqをuint64範囲0..2**64-1で検証。bool・上限超過ケースを追加。
+[2026-12-10 01:27:00] main -> verification
+IO_ENV Docker imageでpytest --collect-only 55 collected、日本語ID確認。pytest -v 55 passed。diff-check成功。
+[2026-12-10 01:27:00] main -> reviewer
+最終再レビューを依頼。report.mdの検証数を55へ同期。
+[2026-12-10 01:32:00] reviewer -> main
+最終再レビューでWarning解消を確認。Critical/Warningなし。
+[2026-12-10 01:33:00] main -> GitHub PR #46
+Commit fc8ada4 pushed to feature/19-annotated-publisher-partial. PR #46 body updated to record 55 passing tests, synthetic two-stream result, measured values and remaining limits; Draft/open preserved. Update response head fc8ada461f8ea3f1e944e8b417bb2334c255f573.[2026-12-10 01:34:00] main -> GitHub CI
+commit fc8ada461f8ea3f1e944e8b417bb2334c255f573のcombined statusはstatusesなし。pull_request workflow run #58 `PR diff check` はsuccess。
