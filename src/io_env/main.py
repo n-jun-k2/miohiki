@@ -6,11 +6,19 @@ import logging
 import math
 import os
 import time
+from contextlib import ExitStack
 from enum import IntEnum, StrEnum
 
 import cv2
 
+from io_env.annotated_publisher import AnnotatedFramePublisher, UnknownSourceTime
 from io_env.frame_store import LatestFrameStore
+from io_env.zenoh_publisher import (
+    FrameIdentity,
+    FramePublisherSettings,
+    OverlayProfile,
+    ZenohFramePublisher,
+)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -66,6 +74,8 @@ class EnvironmentVariable(StrEnum):
     INPUT_SOURCE = "INPUT_SOURCE"
     VIDEO_PATH = "VIDEO_PATH"
     CAMERA_ID = "CAMERA_ID"
+    ZENOH_LISTEN = "ZENOH_LISTEN"
+    ZENOH_CONNECT = "ZENOH_CONNECT"
 
 
 def get_frame_delay_ms(fps: float) -> int:
@@ -111,6 +121,7 @@ def display_frames(
     capture: cv2.VideoCapture,
     frame_delay_ms: int,
     frame_store: LatestFrameStore,
+    frame_publisher: AnnotatedFramePublisher | None = None,
 ) -> None:
     """Captureからフレームを読み、ウィンドウに表示する。
 
@@ -118,6 +129,7 @@ def display_frames(
         capture: 開かれたOpenCVの動画Capture。
         frame_delay_ms: フレーム間の待機時間（ミリ秒）。
         frame_store: 最新フレームを保持するストア。
+        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
 
     Returns:
         なし。
@@ -129,6 +141,11 @@ def display_frames(
             return
 
         frame_store.update(frame)
+        if frame_publisher is not None:
+            frame_publisher.submit(
+                frame,
+                source_time=UnknownSourceTime(kind="unknown"),
+            )
         cv2.imshow(WindowName.IO_ENV, frame)
         elapsed_ms = (
             (time.perf_counter() - frame_started_at)
@@ -143,12 +160,14 @@ def display_frames(
 def run_capture(
     input_source: str | int,
     frame_store: LatestFrameStore,
+    frame_publisher: AnnotatedFramePublisher | None = None,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
     Args:
         input_source: 動画ファイルのパス、またはOpenCVのカメラID。
         frame_store: 取得フレームを保持し、他の処理と共有するストア。
+        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
 
     Returns:
         なし。
@@ -163,7 +182,7 @@ def run_capture(
 
         fps = capture.get(cv2.CAP_PROP_FPS)
         frame_delay_ms = get_frame_delay_ms(fps)
-        display_frames(capture, frame_delay_ms, frame_store)
+        display_frames(capture, frame_delay_ms, frame_store, frame_publisher)
     finally:
         capture.release()
         cv2.destroyAllWindows()
@@ -183,12 +202,17 @@ def get_capture_error_message(input_source: str | int) -> str:
     return f"動画を開けません: {input_source}"
 
 
-def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
+def run_video(
+    video_path: str,
+    frame_store: LatestFrameStore,
+    frame_publisher: AnnotatedFramePublisher | None = None,
+) -> None:
     """動画ファイルを開き、FPSに合わせて表示する。
 
     Args:
         video_path: コンテナ内から参照する動画ファイルのパス。
         frame_store: 取得フレームを保持し、他の処理と共有するストア。
+        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
 
     Returns:
         なし。
@@ -196,15 +220,20 @@ def run_video(video_path: str, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 動画ファイルを開けない場合。
     """
-    run_capture(video_path, frame_store)
+    run_capture(video_path, frame_store, frame_publisher)
 
 
-def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
+def run_camera(
+    camera_id: int,
+    frame_store: LatestFrameStore,
+    frame_publisher: AnnotatedFramePublisher | None = None,
+) -> None:
     """指定したOpenCVカメラIDを開き、映像を表示する。
 
     Args:
         camera_id: OpenCVが選択するカメラID。
         frame_store: 取得フレームを保持し、他の処理と共有するストア。
+        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
 
     Returns:
         なし。
@@ -212,7 +241,7 @@ def run_camera(camera_id: int, frame_store: LatestFrameStore) -> None:
     Raises:
         OSError: 指定したカメラを開けない場合。
     """
-    run_capture(camera_id, frame_store)
+    run_capture(camera_id, frame_store, frame_publisher)
 
 
 def resolve_input_source(input_mode: str, video_path: str, camera_id_text: str) -> str | int:
@@ -285,7 +314,33 @@ def main(frame_store: LatestFrameStore | None = None) -> int:
         frame_store = LatestFrameStore()
 
     try:
-        run_capture(input_source, frame_store)
+        with ExitStack() as stack:
+            frame_publisher = None
+            listen_endpoint = os.environ.get(EnvironmentVariable.ZENOH_LISTEN, "")
+            connect_endpoint = os.environ.get(EnvironmentVariable.ZENOH_CONNECT, "")
+            if listen_endpoint or connect_endpoint:
+                try:
+                    zenoh_publisher = stack.enter_context(
+                        ZenohFramePublisher(
+                            FramePublisherSettings(
+                                io_env_id=FrameIdentity.IO_ENV,
+                                camera_id=(
+                                    str(input_source)
+                                    if isinstance(input_source, int)
+                                    else FrameIdentity.VIDEO
+                                ),
+                                connect_endpoint=connect_endpoint,
+                                listen_endpoint=listen_endpoint,
+                                overlay_profile=OverlayProfile.RAW_FRAME,
+                            )
+                        )
+                    )
+                    frame_publisher = stack.enter_context(
+                        AnnotatedFramePublisher(publisher=zenoh_publisher)
+                    )
+                except Exception:
+                    LOGGER.exception("Zenoh Publisherを開始できないため、画像取得だけ続けます")
+            run_capture(input_source, frame_store, frame_publisher)
     except OSError as error:
         LOGGER.error("%s", error)
         return ExitCode.CAPTURE_ERROR

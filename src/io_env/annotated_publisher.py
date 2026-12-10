@@ -1,4 +1,4 @@
-"""IO_ENVの描画済みフレームをZenohへ非同期配信する。"""
+"""IO_ENVの画像フレームをZenohへ非同期配信する。"""
 
 from __future__ import annotations
 
@@ -176,7 +176,7 @@ class FramePublisher(Protocol):
 
 
 class AnnotatedFramePublisher:
-    """有界キューで描画済みフレームを送信するワーカー。"""
+    """有界キューでIO_ENVフレームを送信するワーカー。"""
 
     def __init__(
         self,
@@ -365,10 +365,10 @@ class AnnotatedFramePublisher:
         *,
         source_time: SourceTime,
     ) -> bool:
-        """描画済みフレームをcopyし、有界queueへ追加する。
+        """IO_ENVフレームをcopyし、有界queueへ追加する。
 
         Args:
-            frame: BBOXとTrack IDの描画が完了したフレーム。
+            frame: IO_ENVから取得した画像フレーム。
             source_time: Issue #18契約に従うdomain付きsource時刻。
 
         Returns:
@@ -384,7 +384,7 @@ class AnnotatedFramePublisher:
         """複数producerのsubmitを連番順にcopyしてキューへ追加する。
 
         Args:
-            frame: copyする描画済みフレーム。
+            frame: copyするIO_ENVフレーム。
             source_time: Issue #18契約に従うdomain付きsource時刻。
 
         Returns:

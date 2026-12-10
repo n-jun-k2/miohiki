@@ -16,6 +16,7 @@ from io_env.annotated_publisher import (
 )
 from io_env.zenoh_publisher import (
     FramePublisherSettings,
+    OverlayProfile,
     ZenohFramePublisher,
     build_frame_key,
     build_metadata_attachment,
@@ -204,6 +205,38 @@ def test_attachment_records_contract_and_publish_path(
     ], case
     assert metadata["frame_seq"] == 7, case
     assert (metadata["width_px"], metadata["height_px"]) == (640, 480), case
+
+
+def test_attachment_marks_capture_image_as_raw() -> None:
+    """描画前画像をrawとしてmetadataへ記録する。
+
+    Args:
+        なし。
+
+    Returns:
+        なし。
+    """
+    raw_settings = FramePublisherSettings(
+        io_env_id="io-a",
+        camera_id="cam-1",
+        overlay_profile=OverlayProfile.RAW_FRAME,
+    )
+    frame = PublishedFrame(
+        frame_seq=0,
+        source_time=UnknownSourceTime(kind="unknown"),
+        jpeg_payload=b"jpeg-frame",
+        width_px=640,
+        height_px=480,
+    )
+
+    attachment = build_metadata_attachment(
+        frame,
+        settings=raw_settings,
+        session_id=session_id,
+        timestamp=event_time,
+    )
+
+    assert json.loads(attachment)["overlay_profile"] == OverlayProfile.RAW_FRAME
 
 
 validation_cases = [

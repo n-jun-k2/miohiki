@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from unittest.mock import Mock
 
 import pytest
 
@@ -359,6 +360,68 @@ def test_display_frames_subtracts_processing_time(monkeypatch: pytest.MonkeyPatc
 
     assert fake_cv2.wait_delays == [25]
     assert fake_cv2.displayed_frames == [b"frame-1"]
+
+
+def test_display_frames_submits_capture_frame_to_publisher(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Capture画像を表示しながら指定Publisherへ渡す。
+
+    Args:
+        monkeypatch: OpenCV依存を置き換えるpytest fixture。
+
+    Returns:
+        なし。
+    """
+    capture = FakeCapture(opened=True, fps=25.0, frames=[b"frame-1"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+
+    publisher = Mock()
+
+    io_main.display_frames(
+        capture,
+        frame_delay_ms=40,
+        frame_store=io_main.LatestFrameStore(),
+        frame_publisher=publisher,  # type: ignore[arg-type]
+    )
+
+    publisher.submit.assert_called_once_with(
+        b"frame-1", source_time={"kind": "unknown"}
+    )
+    assert fake_cv2.displayed_frames == [b"frame-1"]
+
+
+def test_main_keeps_capture_running_when_zenoh_startup_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Zenoh開始失敗時もIO_ENVのCaptureと表示を続ける。
+
+    Args:
+        monkeypatch: 環境変数と外部依存を置き換えるpytest fixture。
+        caplog: 初期化失敗ログを確認するpytest fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv(io_main.EnvironmentVariable.VIDEO_PATH, "video.mp4")
+    monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_LISTEN, "tcp/0.0.0.0:7447")
+    monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_CONNECT, "")
+    capture = FakeCapture(opened=True, fps=25.0, frames=[b"frame-1"])
+    fake_cv2 = FakeOpenCv(capture=capture, keys=[])
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    monkeypatch.setattr(
+        io_main,
+        "ZenohFramePublisher",
+        Mock(side_effect=RuntimeError("Zenoh unavailable")),
+    )
+
+    exit_code = io_main.main()
+
+    assert exit_code == io_main.ExitCode.SUCCESS
+    assert fake_cv2.displayed_frames == [b"frame-1"]
+    assert "Zenoh Publisherを開始できない" in caplog.text
 
 
 main_cases = [
