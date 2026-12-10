@@ -10,3 +10,6 @@ enabled = true
 
 [plugins."research-agent-skills@miohiki-local"]
 enabled = true
+
+[plugins."software-engineering-skills@miohiki-local"]
+enabled = true
