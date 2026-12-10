@@ -99,7 +99,11 @@ USB機器をWSLへattachしている間、その機器はWindows側アプリか�
 
 ### IO_ENV 描画済みフレームPublisher（開発中）
 
-`io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
+`io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、画像copy後に最大2枚の有界queueへ渡します。JPEG符号化とPublisher生成・送信・解放はworker内で行うため、Zenoh待ちや再試行待ちで呼び出し元を塞ぎません。queue満杯・入力不正・符号化失敗・送信失敗はdropとして数え、`frame_seq`は進みます。
+
+再接続が必要な運用では `publisher_factory` を渡してください。既存のPublisherを直接注入する形式では、送信失敗後に同一Publisherを再利用し、自動再生成しません。factory形式ではPublisherをworker内で生成し、生成・送信失敗後に失敗フレームは再送せず破棄します。次の新規フレームで1秒、2秒、4秒、最大8秒の指数backoff後に再生成を試します。正常なZenoh `put` API呼出でbackoffを初期化します。`publisher_init_failures`、`encoding_failures`、`publish_failures`、`publisher_close_failures`、`dropped_frames`、`successful_send_calls`で動作を観測できます。`successful_send_calls`はAPI呼出成功数で、Consumerへの配達確認数ではありません。Zenoh Pub/SubにはConsumer不在を確認する応答がないため、未接続を自動検知しません。通信が戻るまで保持するdurable queueや全フレーム配送保証もありません。
+
+現行IO_ENVのcapture/display経路には描画済みproducerもPublisher integrationもないため、未描画フレームを配信しません。実IO_ENVの画面継続・通信断復旧を含む統合確認は未実施です。
 
 `io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法と、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
 
