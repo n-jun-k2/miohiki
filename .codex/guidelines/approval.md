@@ -24,4 +24,4 @@ Goal、Context Pointers、Constraints、Done When で定義されたタスクへ
 
 main への直接 push、force push、自動マージは禁止し、PR の最終承認・マージは人間が行う。
 
-GitHubの読み取り専用リクエストとIssue/PR作成は、`.agents/skills/wf-github-operation-approval/SKILL.md` の独立確認ゲートを通す。変更・削除等の対象外操作に許可を拡張しない。
+GitHubの読み取り専用リクエストとIssue/PR作成は、`.codex/guidelines/git-workflow.md` の独立確認ゲートを通す。変更・削除等の対象外操作に許可を拡張しない。

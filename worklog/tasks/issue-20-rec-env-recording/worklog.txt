@@ -1,4 +1,0 @@
-[2026-12-01 14:12:22] assistant -> GitHub
-Issue #20を作成。
-[2026-12-01 14:13:00] assistant -> GitHub
-Issue #18/#19を前提依存としてリンク。

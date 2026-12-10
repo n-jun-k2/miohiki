@@ -33,8 +33,9 @@
     {
       "name": "software-engineering-skills",
       "source": {
-        "source": "local",
-        "path": "./plugins/software-engineering-skills"
+        "source": "url",
+        "url": "https://github.com/kabiir90/Software-Engineering-Skills",
+        "ref": "v1.0.0"
       },
       "policy": {
         "installation": "INSTALLED_BY_DEFAULT",
