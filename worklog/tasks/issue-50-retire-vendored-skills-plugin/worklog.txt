@@ -24,3 +24,6 @@ critical_reviewerはCriticalなし、Warning 1件（外部Skillが担ってい�
 
 [2026-12-10 13:39 JST] MAIN -> 再レビュー
 critical_reviewerは初回Warningの解消を確認し、新規Critical/Warningなし。TOML parserによる検証のみ未実施。
+
+[2026-12-10 13:50 JST] MAIN -> GitHub
+Issue #50用Draft PR #52を作成: https://github.com/n-jun-k2/miohiki/pull/52。head `chore/50-retire-vendored-skills-plugin`、base `main`、head SHA `bfb141c43f623331e2574902036926f6bc539d90`。TOML構文検証のDone Whenは未達のためDraft、Issue #50は `Refs #50` として未クローズ。直接mergeは実行しない。

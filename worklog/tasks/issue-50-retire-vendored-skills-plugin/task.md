@@ -33,4 +33,4 @@ Issue: https://github.com/n-jun-k2/miohiki/issues/50
 - [x] `flow-requirements`とREADMEから現行運用に不要なPlugin依存・利用説明を整理し、プロジェクト内での要件整理フローが成立する。
 - [x] 有効設定・Skill・READMEにSoftware-Engineering-Skills Pluginへの参照が残っていないことを確認する。過去のworklogは除外する。
 - [ ] 要件定義テンプレート・既存要件資料と他Pluginの設定が保持され、ホスト上のJSON/TOML等の設定確認が通る。
-- [ ] 変更を自己レビューし、結果とIssue #38/#40との関係を記録してPRを作成する。マージは人間に委ねる。
+- [x] 変更を自己レビューし、結果とIssue #38/#40との関係を記録してDraft PRを作成する。マージは人間に委ねる。

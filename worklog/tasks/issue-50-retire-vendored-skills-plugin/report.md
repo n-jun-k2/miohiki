@@ -28,4 +28,5 @@
 ## 残作業
 
 - TOML parserによる検証は利用可能な既存ホストツールがなく未実施。
-- PR作成と作成後確認。mainへの直接push/mergeは禁止のため、PRを経由し、最終マージは人間に委ねる。
+- Draft PR [#52](https://github.com/n-jun-k2/miohiki/pull/52) を作成。TOML検証Done Whenは未達のためIssue #50はcloseせず、PRは `Refs #50` とした。
+- GitHub上の差分・本文・CI状態の作成後確認を実施し、結果を追記する。mainへの直接push/mergeは禁止のため、最終マージは人間に委ねる。
