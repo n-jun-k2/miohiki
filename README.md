@@ -9,6 +9,7 @@
 ```text
 .
 ├── compose.yaml                  # IO_ENV・サービス A・B の Compose 設定
+├── compose.usb-camera.yaml       # USB カメラ用の追加設定
 ├── docker/
 │   ├── io-env/Dockerfile         # IO_ENV のイメージ
 │   ├── service-a/Dockerfile      # Python 3.12 のイメージ
@@ -24,10 +25,8 @@
 │   ├── FHD/                      # FHD のフレーム画像
 │   └── QHD/                      # QHD のフレーム画像
 ├── docs/                         # 要件・設計・調査の正本
-├── .codex/guidelines/            # Agent/Codex の現行運用規則
-├── prompts/                      # ワークフロー設定用の依頼文
-├── .agents/                      # Plugin Marketplace の設定
-├── .codex/                       # Codex のガイドラインなど
+├── .agents/plugins/              # Plugin Marketplace の設定
+├── .codex/                       # Codex の設定・Agent 定義・ガイドライン
 └── AGENTS.md                     # プロジェクト共通の作業ルール
 ```
 
@@ -233,7 +232,35 @@ Research Agent Skillsには文献の書誌情報を照合する `citation-verifi
 
 リポジトリのルートで Codex を起動し、要件整理、調査、設計、実装や検証を自然文で依頼します。必要に応じて、導入済みプラグインから目的に合うスキルを選びます。利用可能なスキルは実行環境に依存し、プラグイン追加後は新しいセッションが必要な場合があります。
 
-要件整理では `project-discovery` や `requirements-engineering` を利用できます。[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、提案と合意済み要件を区別します。権限・認証などで操作が失敗した場合は、実施済みの内容とともに、状況に合った手動コマンド・確認方法・再開点を案内します。
+自然文で依頼すると、目的に合うスキルを選んで利用できます。特定のスキルを指定したい場合は、次のようにプラグイン名とスキル名を伝えます。
+
+### Superpowers：開発の進め方
+
+原因調査、計画、検証などに利用できます。
+
+```text
+superpowers:systematic-debugging を使って、映像取得が途中で止まる原因を調べてください。
+superpowers:writing-plans を使って、承認済み設計から実装と検証の計画を作ってください。
+superpowers:verification-before-completion を使って、変更の完了条件と検証結果を確認してください。
+```
+
+### Software Engineering Skills：現状把握と要件整理
+
+```text
+software-engineering-skills:project-discovery を使って、このリポジトリの映像取得機能の現状と未決事項を整理してください。
+software-engineering-skills:requirements-engineering を使って、複数カメラ対応の機能要件と受け入れ条件を整理してください。
+```
+
+[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、提案と合意済み要件を区別します。
+
+### Research Agent Skills：調査と実験
+
+```text
+research-agent-skills:literature-review を使って、Detection と SOT を組み合わせた MOT の先行研究を調査してください。
+research-agent-skills:experimental-design を使って、追跡精度と処理遅延を比較する実験を計画してください。
+```
+
+スキルを利用する前に、必要なライセンス、依存関係、ネットワークアクセス、ファイル変更を確認します。プラグイン導入はそれらの操作を包括的に承認するものではありません。権限・認証などで操作が失敗した場合は、実施済みの内容とともに、状況に合った手動コマンド・確認方法・再開点を案内します。
 
 ## 記録と成果物
 
