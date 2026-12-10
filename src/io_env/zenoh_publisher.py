@@ -481,7 +481,12 @@ class ZenohFramePublisher:
                 self._key, encoding=FrameEncoding.JPEG
             )
         except Exception:
-            self._session.close()
+            try:
+                self._session.close()
+            except Exception:
+                LOGGER.exception(
+                    "Publisher宣言に失敗した後のZenoh Session解放にも失敗しました"
+                )
             raise
         self._closed = False
 
@@ -548,9 +553,16 @@ class ZenohFramePublisher:
         if self._closed:
             return
         try:
-            self._publisher.undeclare()
-        finally:
+            try:
+                self._publisher.undeclare()
+            except Exception:
+                try:
+                    self._session.close()
+                except Exception:
+                    LOGGER.exception("undeclare失敗後のZenoh Session解放にも失敗しました")
+                raise
             self._session.close()
+        finally:
             self._closed = True
 
     def __enter__(self) -> ZenohFramePublisher:

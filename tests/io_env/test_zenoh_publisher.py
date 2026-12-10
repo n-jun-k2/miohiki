@@ -61,6 +61,99 @@ class MemorySession:
         self.closed = True
 
 
+class FailingUndeclareEntity(MemoryEntity):
+    """Publisher undeclareに失敗するfake entity。"""
+
+    def undeclare(self) -> None:
+        """close失敗を発生させる。
+
+        Args:
+            なし。
+
+        Returns:
+            なし。
+
+        Raises:
+            RuntimeError: undeclare失敗。
+        """
+        raise RuntimeError("undeclare failed")
+
+
+class FailingDeclareSession(MemorySession):
+    """Publisher宣言に失敗するfake session。"""
+
+    def declare_publisher(self, key_expr: str, *, encoding: str) -> MemoryEntity:
+        """Publisher宣言失敗を発生させる。
+
+        Args:
+            key_expr: 宣言対象key。
+            encoding: payload encoding。
+
+        Returns:
+            戻らない。
+
+        Raises:
+            RuntimeError: 宣言失敗。
+        """
+        raise RuntimeError("declare failed")
+
+    def close(self) -> None:
+        """解放状態を記録してからcleanup例外を返す。
+
+        Args:
+            なし。
+
+        Returns:
+            なし。
+
+        Raises:
+            RuntimeError: Session close失敗。
+        """
+        super().close()
+        raise RuntimeError("session close failed")
+
+
+class ZenohStub:
+    """テスト用Zenoh module stub。"""
+
+    class Config:
+        """設定項目の挿入だけを受け取る。"""
+
+        def insert_json5(self, key: str, value: str) -> None:
+            """設定値を受け入れる。
+
+            Args:
+                key: 設定path。
+                value: JSON5値。
+
+            Returns:
+                なし。
+            """
+            return None
+
+    def __init__(self, session: MemorySession) -> None:
+        """返却するsessionを保持する。
+
+        Args:
+            session: openから返すfake session。
+
+        Returns:
+            なし。
+        """
+        self.session = session
+
+    def open(self, config: object) -> MemorySession:
+        """fake sessionを返す。
+
+        Args:
+            config: Zenoh設定。
+
+        Returns:
+            fake session。
+        """
+        return self.session
+
+
 class ZenohModule(Protocol):
     """テストで差し替えるzenohモジュールの必要操作。"""
 
@@ -312,3 +405,59 @@ def test_publisher_reuses_session_and_sends_payload_with_attachment(
     assert entity.puts[0][0:2] == (b"jpeg-frame", "image/jpeg")
     assert json.loads(entity.puts[0][2])["path"][0]["service"] == "io_env"
     assert entity.undeclared and session.closed
+
+
+@pytest.mark.parametrize(
+    "case",
+    [pytest.param("Publisher宣言失敗時も元例外を保ってSessionを閉じる", id="Publisher宣言失敗時も元例外を保ってSessionを閉じる")],
+)
+def test_declare_failure_closes_session_and_preserves_original_error(
+    case: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Publisher宣言失敗時にSessionを解放し、元例外を返す。
+
+    Args:
+        case: テストケース名。
+        monkeypatch: Zenoh moduleを差し替えるfixture。
+
+    Returns:
+        なし。
+    """
+    entity = MemoryEntity()
+    session = FailingDeclareSession(entity)
+    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+
+    with pytest.raises(RuntimeError, match="declare failed"):
+        ZenohFramePublisher(settings)
+
+    assert session.closed, case
+
+
+@pytest.mark.parametrize(
+    "case",
+    [pytest.param("undeclare失敗時もSessionを閉じて再closeを安全にする", id="undeclare失敗時もSessionを閉じて再closeを安全にする")],
+)
+def test_undeclare_failure_closes_session_and_close_is_idempotent(
+    case: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """undeclare失敗後もSessionを閉じ、close状態を確定する。
+
+    Args:
+        case: テストケース名。
+        monkeypatch: Zenoh moduleを差し替えるfixture。
+
+    Returns:
+        なし。
+    """
+    entity = FailingUndeclareEntity()
+    session = MemorySession(entity)
+    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+    publisher = ZenohFramePublisher(settings)
+
+    with pytest.raises(RuntimeError, match="undeclare failed"):
+        publisher.close()
+    publisher.close()
+
+    assert session.closed, case
