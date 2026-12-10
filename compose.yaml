@@ -9,9 +9,24 @@ services:
       VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
       CAMERA_ID: ${CAMERA_ID:-0}
       DISPLAY: ${DISPLAY:-:0}
+      ZENOH_LISTEN: ${ZENOH_LISTEN:-tcp/0.0.0.0:7447}
     volumes:
       - ./data:/data:rw
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+  io-env-viewer:
+    build:
+      context: .
+      dockerfile: docker/io-env/Dockerfile
+    init: true
+    depends_on:
+      - io-env
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      ZENOH_CONNECT: tcp/io-env:7447
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    command: ["python", "-u", "-m", "io_env.zenoh_frame_viewer"]
 
   service-a:
     build:

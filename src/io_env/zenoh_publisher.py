@@ -26,6 +26,14 @@ class AnnotatedFrameKey(StrEnum):
     PREFIX = "miohiki/io-env/annotated-frames/v1"
 
 
+class FrameIdentity(StrEnum):
+    """固定のIO_ENV画像stream identity。"""
+
+    IO_ENV = "io-env"
+    VIDEO = "video"
+    VIEWER = "viewer"
+
+
 class FrameEncoding(StrEnum):
     """JPEG SampleのZenoh encoding。"""
 
@@ -33,9 +41,10 @@ class FrameEncoding(StrEnum):
 
 
 class OverlayProfile(StrEnum):
-    """画像に描画済みとするoverlay種別。"""
+    """Sample画像の描画状態。"""
 
     BBOX_AND_TRACK_ID = "bbox+track_id"
+    RAW_FRAME = "raw"
 
 
 class PathService(StrEnum):
@@ -164,6 +173,7 @@ class FramePublisherSettings:
     camera_id: str
     connect_endpoint: str = ""
     listen_endpoint: str = ""
+    overlay_profile: OverlayProfile = OverlayProfile.BBOX_AND_TRACK_ID
 
 
 def is_valid_identifier(identifier: str) -> bool:
@@ -316,7 +326,7 @@ def build_metadata_attachment(
         "publisher_session_id": session_id,
         "frame_seq": frame.frame_seq,
         "source_time": frame.source_time,
-        "overlay_profile": OverlayProfile.BBOX_AND_TRACK_ID,
+        "overlay_profile": settings.overlay_profile,
         "width_px": frame.width_px,
         "height_px": frame.height_px,
         "path": [],

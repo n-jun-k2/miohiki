@@ -42,3 +42,13 @@
 
 - Draft PR #46: https://github.com/n-jun-k2/miohiki/pull/46
 - PR mergeは実施していない。Issue #19は部分対応。
+
+## 2026-12-10 最小画像表示経路
+
+- `io-env` のCapture画像を既存の有界Publisherへ渡し、Compose上の `io-env-viewer` が別コンテナでZenoh受信・JPEG表示する経路を追加。
+- 現行Capture画像はrawのためmetadataを `overlay_profile: raw` とする。Issue #18の既存annotated key prefixは維持。
+- 確認: IO_ENV/Viewer Docker build成功、Compose設定成功、`pytest --collect-only` 58件、`pytest -v` 58 passed。
+- 独立レビューでZenoh起動失敗によりCapture開始が阻害されるWarningがあり、起動失敗時も表示を続けるよう修正。再レビュー待ち。
+- 確認: 別DockerコンテナのZenoh PublisherからViewer本体へraw JPEGを配信し、受信後のJPEG decodeで `48x64` 画像を確認。GUI関数のみテスト用に置き換えたため、実ウィンドウ描画と実IO_ENV Captureからの通し確認は未実施。
+- 制約: 現行PublisherはJPEG符号化をsubmit呼び出し側で行うため、その処理時間はCapture側にかかる。実映像での影響は未測定。
+- 独立レビュー再確認: Zenoh初期化失敗時のCapture継続は解消。同期JPEG符号化と実IO_ENV Capture/GUIのE2EはWarningとして残る。Criticalなし。

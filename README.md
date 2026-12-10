@@ -97,15 +97,30 @@ USB機器をWSLへattachしている間、その機器はWindows側アプリか�
 
 読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)`、`run_video(video_path, frame_store)` または `run_camera(camera_id, frame_store)` とフレーム利用側で共有してください。動画・カメラの取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
 
-### IO_ENV 描画済みフレームPublisher（開発中）
+### IO_ENV画像を別コンテナで表示する
 
-`io_env.annotated_publisher.AnnotatedFramePublisher` は、BBOXとTrack IDの描画が済んだ画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
+`io-env` は取得した画像をZenohで配信し、`io-env-viewer` は別コンテナで受信して表示します。現状のIO_ENVにはBBOX/Track ID描画処理がないため、送るのは未描画のraw画像です。両ウィンドウを終了するには `Ctrl+C` を押してください。
+
+```bash
+docker compose up --build io-env io-env-viewer
+```
+
+動画は既定で `data/video.mp4` を使います。別の動画やカメラを使う場合は、次のように環境変数を付けて起動します。
+
+```bash
+VIDEO_PATH=/data/videos/sample.mp4 docker compose up --build io-env io-env-viewer
+INPUT_SOURCE=camera CAMERA_ID=0 docker compose up --build io-env io-env-viewer
+```
+
+### IO_ENV連続フレームPublisher
+
+`io_env.annotated_publisher.AnnotatedFramePublisher` は、Capture画像を `submit(frame, source_time=...)` で受け、呼び出し元スレッド内でJPEG化して最大2枚の非同期送信キューへ渡します。キュー満杯時またはJPEG符号化失敗時はフレームをdropとして数え、`frame_seq`は進めます。送信例外はworkerで記録し、送信待ち時間は呼び出し元を塞ぎません。JPEG符号化時間は呼び出し元にかかるため、Captureへの接続時には別途確認が必要です。
 
 `io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法と、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
 
 接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
 
-独立Consumer受信の開発確認では、既存イメージをビルドし、専用Docker network上にConsumerと複数IO_ENV peerを起動します。Publisherの実カメラ入力・描画producerはまだないため、合成JPEGでkey、attachment、source別連番を検証します。
+以下は合成JPEGのPublisher CLIを使ってkey、attachment、複数送信元の連番を確認する開発手順です。通常のIO_ENV画像表示には上のCompose起動方法を使います。
 
 Consumerを先に起動します。Publisher A/Bそれぞれのendpointへ接続し、計4 Sampleを待ち受けます。
 
@@ -150,7 +165,7 @@ docker run --rm --name issue19-publisher-b \
 Consumerはstream別のframe sequence、重複sequence、missing rangeをJSON summaryで表示します。Publisherの再起動試験はこの手順に含みません。
 
 Consumer未接続の状態でPublisher CLIを実行すると、各フレームのJPEG encode回数と平均/p95時間、Zenoh `put` 呼び出しの平均/p95/max時間、process CPU時間、peak RSSを出力します。`put` はdelivery acknowledgmentではなく、測定結果は合成640x480画像の送信側値です。実描画映像と受信配達時間の性能を示すものではありません。確認後、`docker rm -f issue19-consumer issue19-publisher-a issue19-publisher-b` と `docker network rm issue19-peer-check` で名前付きtest containerと専用networkを削除します。
-このPublisherは `AnnotatedFramePublisher` に送信先として渡せますが、現行IO_ENV起動経路にはまだ接続されていません。現行アプリにBBOX/Track IDを描画するproducerがないため、未描画フレームをannotatedとして配信しない状態を保っています。従ってこの変更で確認できるのはモジュール境界までで、実IO_ENVの描画済みフレームからのE2Eは未達です。
+現行IO_ENVにはBBOX/Track IDの描画処理がないため、実際に送るCapture画像はrawです。metadataの `overlay_profile` に `raw` を記録します。実カメラからの表示E2Eと描画済みフレームの送信は未確認です。
 
 ## Zenoh の動作確認
 

@@ -29,3 +29,13 @@
 - 最終レビュー: Criticalなし。close競合・drop計測・timeout retry・送信失敗後処理は解消。shutdown queue/drop/retry専用test、説明、test case IDの最終指摘を反映した後のDocker buildと38 testsを再実行済み。
 - 再検証: IO_ENV Docker build成功。pytest collect-only 37件、日本語ID確認。IO_ENV pytest -v 37 passed。
 - 再レビュー依頼: 修正反映後の差分に対して未実施。
+
+## IO_ENV実画像表示接続の独立レビュー（2026-12-10）
+
+- Criticalなし。
+- Warning: Zenoh Publisher初期化失敗でIO_ENVのCaptureも開始しない。対応: 初期化例外を記録し、PublisherなしでCapture/displayを続ける。回帰テスト追加、再レビュー待ち。
+- Warning: JPEG encodeはCapture呼び出しスレッドで同期実行。既存Publisher APIを維持し、この変更では変更しない。フレーム処理時間への影響は実映像で未測定。
+- Warning: `annotated-frames/v1` key prefixをraw画像にも使用。metadataの `overlay_profile: raw` で区別するが、annotated専用Consumerとの互換は未確認。
+- Warning: 新しいCompose Viewerによる実画像の受信・表示E2Eは未確認。Docker buildと単体テスト成功のみ。
+- 再レビュー: Zenoh初期化失敗時のCapture継続修正と回帰テストを確認、指摘解消。残るWarningは同期JPEG符号化によるCapture待ち、および実IO_ENV Capture・実GUIを含むE2E未確認。Criticalなし。
+- 追加確認: 独立したDockerコンテナ間でPublisherからViewer本体へJPEGを配信し、decodeされた `48x64` 画像を確認。GUI描画はテスト置換のため、実ウィンドウの表示確認とは区別。
