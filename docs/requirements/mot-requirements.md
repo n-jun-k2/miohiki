@@ -42,7 +42,7 @@ Detection と SOT の結果を基に複数対象を追跡する MOT を構築す
 | TERM-01 | IO_ENV / MOT_ENV / DET_ENV / SOT_ENV | 映像入出力、追跡進行管理、Detection、SOT の各実行環境 | 事実 | [プロジェクト要件の概要](mot-project-overview.md) |
 | PRE-01 | 初期段階で合意した実装から進める | 未決事項に影響されない合意済み機能から段階的に実装する | 合意済み方針 | 要件概要の 2026-11-29 更新記録 |
 | PRE-02 | Zenoh Query / Queryable | IO_ENV 初期実装における通信方式の候補 | 未決 | [Zenoh の計画](../plans/zenoh-container-data-sharing.md)、要件概要 |
-| CON-01 | IO_ENV の単位 | 1デバイスにつき1つの IO_ENV を起動する | 合意済み方針 | 要件概要と [IO_ENV の設計検討](../../worklog/discussions/20261128-222559-io-env-per-device/conclusion.md) |
+| CON-01 | IO_ENV の単位 | 1デバイスにつき1つの IO_ENV を起動する | 合意済み方針 | 要件概要と [IO_ENV の設計検討](https://github.com/n-jun-k2/miohiki/blob/f58ee48194f758cec9a1d2a3e399da98e4de1ca3/worklog/discussions/20261128-222559-io-env-per-device/conclusion.md) |
 | CON-02 | 未確定事項を補完しない | 性能値、上限、通信契約等を根拠なく固定しない | 制約 | 既存資料に詳細値がないため未決として扱う |
 
 ## 4. 機能要件
@@ -64,7 +64,7 @@ Detection と SOT の結果を基に複数対象を追跡する MOT を構築す
 | FR-013 | 映像保存が有効な場合、IO_ENV は取得した各フレームを JPEG 画像として連続保存し、MOT_ENV が処理のために飛ばしたフレームも保存対象にする。保存先は日付とフレーム番号で整理する。 | 要件概要「保存と解析」 | 保存動作・日付/フレーム番号での整理は合意済み。実装時期、保存ルート、ディレクトリ・命名形式は未決 | AC-013 |
 | FR-014 | 初期実装では映像保存を対象範囲に含めない。 | 要件概要「2026-11-29 の指示」 | 初期実装の対象外 | AC-014 |
 | FR-015 | MOT_ENV の処理が追いつかない場合、リアルタイム性を優先して処理対象フレームを飛ばす。 | 要件概要「処理と表示」 | 動作方針は合意済み。選択方法・許容率は未決 | AC-015 |
-| FR-016 | IO_ENV は動画ファイル入力を動画の FPS を考慮して表示し、EOF では正常終了する。入力を開けない場合はエラーで異常終了し、終了操作時には VideoCapture と表示ウィンドウを解放する。 | [Issue #13 の実装報告](../../worklog/tasks/issue-13-video-display/report.md) | 合意済み・実装済み | AC-016 |
+| FR-016 | IO_ENV は動画ファイル入力を動画の FPS を考慮して表示し、EOF では正常終了する。入力を開けない場合はエラーで異常終了し、終了操作時には VideoCapture と表示ウィンドウを解放する。 | [Issue #13 の実装報告](https://github.com/n-jun-k2/miohiki/blob/f58ee48194f758cec9a1d2a3e399da98e4de1ca3/worklog/tasks/issue-13-video-display/report.md) | 合意済み・実装済み | AC-016 |
 
 ## 5. 非機能要件
 

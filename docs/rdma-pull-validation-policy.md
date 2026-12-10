@@ -62,4 +62,4 @@ flowchart LR
 
 期待値の保管先と READ の宛先を分け、宛先への書き込み経路も確認する。画像取得の成功には対応する成功 completion が必要であり、失敗 completion は操作の終結と取得成功を区別する。公開側停止試験の成功は対象環境での一例として扱う。
 
-レビューの議論記録は [RDMA Pull 検証レビュー](../worklog/discussions/20261128-194643-rdma-pull-review/conclusion.md) を参照する。
+レビューの議論記録は [RDMA Pull 検証レビュー](https://github.com/n-jun-k2/miohiki/blob/f58ee48194f758cec9a1d2a3e399da98e4de1ca3/worklog/discussions/20261128-194643-rdma-pull-review/conclusion.md) を参照する。

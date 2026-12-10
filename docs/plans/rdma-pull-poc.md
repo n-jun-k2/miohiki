@@ -53,4 +53,4 @@ pyverbs は第一候補として暫定採用済み。サービス間で同一バ
 
 参照：[承認された技術選定方針](../research/rdma-python-technology-review.md)、[検証方針](../rdma-pull-validation-policy.md)。
 
-**現状：** 本文は策定時点の計画。後続の設計と保留状態は [設計](../architecture/rdma-pull-poc.md) と [進捗](../../worklog/reports/20261128_rdma-pull-poc-progress.md) を参照。
+**現状：** 本文は策定時点の計画。後続の設計と保留状態は [設計](../architecture/rdma-pull-poc.md) と [進捗](https://github.com/n-jun-k2/miohiki/blob/f58ee48194f758cec9a1d2a3e399da98e4de1ca3/worklog/reports/20261128_rdma-pull-poc-progress.md) を参照。
