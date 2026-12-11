@@ -1,5 +1,7 @@
 # Git・GitHub 開発ワークフロー
 
+GitHub CLI による認証確認と GitHub への通信を伴う Git・GitHub 操作は、サンドボックス外の承認済み実行経路で行う。操作前に実際に使う認証方式とアカウントを確認し、`n-jun-k2` を使用する。実行環境が承認を求める場合はその確認に従い、拒否された操作は行わない。
+
 GitHub Issue をタスク定義の正本とし、関連 Issue を確認して重複を避ける。タスクは Goal、Context Pointers、Constraints、Done When の4項目で定義する。目的・範囲の変更はユーザー承認後に Issue を更新し、Done When は検証に基づく達成分のみ更新する。ユーザーの指示する範囲を優先する。
 
 GitHub Flow を基本とし、最新のデフォルトブランチから `{type}/{issue-number}-{short-description}` を作る。type は research、design、feature、fix、refactor、test、docs、chore、experiment、hotfix。Issue 番号はゼロ埋めしない。英小文字・ハイフンを使う。未コミット変更や他者の作業を保全し、必要に応じ worktree を利用し、同一ファイルの同時編集を避ける。main への直接コミット・push、force push、git reset --hard、git clean、変更の破棄、保護規則の回避、自動マージは禁止。空リモートの初期化は通常手順と分けて提案し、具体的な承認を得る。
