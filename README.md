@@ -207,6 +207,7 @@ done
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針
+- [ドキュメント索引](docs/README.md)：要件、設計、計画と検証結果
 - [引継ぎと成果物の扱い](.codex/guidelines/worklog-policy.md)：報告と引継ぎ
 - [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
