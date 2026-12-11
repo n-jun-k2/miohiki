@@ -2,6 +2,8 @@
 
 複数のDetection結果やSOTを元に、なるべく依存を減らしたMOT開発。
 
+今後の開発は [IO_ENV と Track_ENV を Zenoh で接続する構成](docs/architecture/io-track-zenoh-validation.md)を主軸とし、固定BBOXによる初期検証から進めます。通信契約やデータ保持方式などの詳細は未決定です。
+
 ## ディレクトリ構成
 
 主要なファイルとディレクトリは次のとおりです。
@@ -9,6 +11,7 @@
 ```text
 .
 ├── compose.yaml                  # IO_ENV・サービス A・B の Compose 設定
+├── compose.usb-camera.yaml       # USB カメラ用の追加設定
 ├── docker/
 │   ├── io-env/Dockerfile         # IO_ENV のイメージ
 │   ├── service-a/Dockerfile      # Python 3.12 のイメージ
@@ -24,11 +27,8 @@
 │   ├── FHD/                      # FHD のフレーム画像
 │   └── QHD/                      # QHD のフレーム画像
 ├── docs/                         # 要件・設計・調査の正本
-├── .codex/guidelines/            # Agent/Codex の現行運用規則
-├── worklog/                      # 議論や作業のログ
-├── prompts/                      # ワークフロー設定用の依頼文
-├── .agents/                      # Agent と Skill の設定
-├── .codex/                       # Codex のガイドラインなど
+├── .agents/plugins/              # Plugin Marketplace の設定
+├── .codex/                       # Codex の設定・Agent 定義・ガイドライン
 └── AGENTS.md                     # プロジェクト共通の作業ルール
 ```
 
@@ -209,117 +209,62 @@ done
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針
-- [成果物と作業記録の規約](.codex/guidelines/worklog-policy.md)：引継ぎ、並列作業と再開
+- [ドキュメント索引](docs/README.md)：要件、設計、計画と検証結果
+- [引継ぎと成果物の扱い](.codex/guidelines/worklog-policy.md)：報告と引継ぎ
 - [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
-- [ブランチ作成の手順](.agents/skills/wf-branch/SKILL.md)：作業ブランチの準備と確認事項
 - [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
 - [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
 - [MOT 要件定義書（現行状態）](docs/requirements/mot-requirements.md)：機能要件・非機能要件・受け入れ条件と未決事項
 - [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
-- [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：Skill、専門 Agent、検証済み範囲
-- [複数タスクの一括Issue化](worklog/batches/README.md)：候補、承認、再開の記録形式
+- [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：専門 Agent と成果物の扱い
 
-要件は `docs/requirements/`、現行運用規則は `.codex/guidelines/`、議論・作業経緯は `worklog/` を参照してください。
+要件は `docs/requirements/`、現行運用規則は `.codex/guidelines/` を参照してください。
 
 開発作業での Agent の役割と委譲方法は [開発段階の方針](.codex/guidelines/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
 
-タスク定義・Issue 作成は、単一タスクなら `$create-task`、複数候補の洗い出し・一括承認・Issue化なら `$flow-task-batch` を利用します。Issue を起点とする開発全体は `$flow-development`、各工程は `$wf-plan`、`$wf-implement`、`$wf-test`、`$wf-verify`、`$wf-review` を利用できます。設計には既存の `$flow-design` を使います。Skill の発見は実行環境に依存し、追加後は新しい Codex セッションが必要な場合があります。
-
-Issue、ブランチ、PR の手順は `$wf-issue`、`$wf-branch`、`$wf-pr` を利用し、Git 操作の詳細は [Git ワークフロー](.codex/guidelines/git-workflow.md) を参照してください。PR 作成前の独立レビューに加え、作成後に差分・本文・CI などを自己レビューします。PR の最終承認とマージは人間が行います。
+タスクは Goal、Context Pointers、Constraints、Done When の4項目で定義し、Issue を起点に進めます。Git・GitHub 操作は [Git ワークフロー](.codex/guidelines/git-workflow.md) を参照してください。PR の最終承認とマージは人間が行います。
 
 Research Agent Skillsには文献の書誌情報を照合する `citation-verification` が含まれます。外部APIへ公開書誌メタデータを送るため、実行前にタスク単位の許可を確認してください。原稿・非公開情報は入力せず、`.bib` を書き換える `--annotate` は使いません。詳細はプラグイン同梱Skillの説明を参照してください。
 
-このプロジェクト用のPlugin Marketplaceは `.agents/plugins/marketplace.json` で管理し、Superpowers v7.0.2、Research Agent Skills v1.2.0、Software-Engineering-Skills v1.0.0 の要件定義関連スキルを登録しています。`.codex/config.toml`でこのプロジェクト内のPluginを有効化しています。Software-Engineering-Skills は上流の MIT ライセンスで、必要な2スキルと参照資料のみを `plugins/software-engineering-skills/` に固定しています。初回はCodexアプリを再起動してMarketplaceを再読み込みしてください。自動反映されない場合はPlugins Directoryで「Miohiki Project Plugins」を開き、各Pluginをインストールしてください。この設定は信頼済みプロジェクトのCodexでの有効化を指定します。プラグインのキャッシュ自体はユーザー領域に保存され、ファイルアクセスをプロジェクト内に制限するサンドボックス設定ではありません。既存のAGENTS.mdと承認・Git・worklog規則が優先します。
+このプロジェクト用のPlugin Marketplaceは `.agents/plugins/marketplace.json` で管理し、Superpowers v7.0.2、Research Agent Skills v1.2.0、Software-Engineering-Skills v1.0.0 を上流から登録しています。`.codex/config.toml`でこのプロジェクト内のPluginを有効化しています。Software-Engineering-Skills は上流の MIT ライセンスで、スキルは上流版を使用します。Codexアプリを再起動してMarketplaceを再読み込みしてください。自動反映されない場合はPlugins Directoryで「Miohiki Project Plugins」を開き、各Pluginをインストールしてください。この設定は信頼済みプロジェクトのCodexでの有効化を指定します。プラグインのキャッシュ自体はユーザー領域に保存され、ファイルアクセスをプロジェクト内に制限するサンドボックス設定ではありません。スキルは原則としてサードパーティ製プラグインを利用します。既存のAGENTS.mdと承認・Git・テスト・Docker規則が優先します。
 
 新しい作業では `main` に切り替えて `git pull --ff-only` で最新化し、そこから作業ブランチを作ります。先に変更した場合は対象を確認して stash に退避し、ブランチ作成後に復元・確認します。既存の変更や stash は保全します。
 
 ## Codex での進め方
 
-リポジトリのルートで Codex を起動し、次のように Skill 名と議題を入力します。例の議題や成果物は必要なものに置き換えてください。
+リポジトリのルートで Codex を起動し、要件整理、調査、設計、実装や検証を自然文で依頼します。必要に応じて、導入済みプラグインから目的に合うスキルを選びます。利用可能なスキルは実行環境に依存し、プラグイン追加後は新しいセッションが必要な場合があります。
 
-```bash
-cd /path/to/miohiki
-codex
-```
+自然文で依頼すると、目的に合うスキルを選んで利用できます。特定のスキルを指定したい場合は、次のようにプラグイン名とスキル名を伝えます。
 
-### 要件を整理する
+### Superpowers：開発の進め方
 
-`flow-requirements` は、既存情報の確認に `project-discovery`、要件定義書の構造化に `requirements-engineering` を使いながら、目的・利用者・対象範囲・機能・受け入れ条件を整理して専門 Agent にレビューを依頼します。未決定事項はユーザーと確認し、承認前の提案は合意済み要件と区別します。[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、作業中の草案は Issue のタスク作業記録へ、合意済み仕様はレビュー後に `docs/requirements/` へ保存します。
+原因調査、計画、検証などに利用できます。
 
 ```text
-$flow-requirements
-IO_ENV について、映像取得・表示・保存の要件を整理してください。
-カメラは1台以上、Linux コンテナで OpenCV を使います。
+superpowers:systematic-debugging を使って、映像取得が途中で止まる原因を調べてください。
+superpowers:writing-plans を使って、承認済み設計から実装と検証の計画を作ってください。
+superpowers:verification-before-completion を使って、変更の完了条件と検証結果を確認してください。
 ```
 
-既存の Markdown ファイルを議題として渡すこともできます。現行の要件は [MOT 要件定義書](docs/requirements/mot-requirements.md)、背景を含む要件の検討事項は [プロジェクト要件の概要](docs/requirements/mot-project-overview.md) を参照してください。
-
-### 技術を調査・議論する
-
-`flow-discussion` は、指定した技術や選択肢について専門 Agent が独立検討し、相互レビューと再検討を行います。外部資料を使う場合は、出典と適用条件を確認します。
+### Software Engineering Skills：現状把握と要件整理
 
 ```text
-$flow-discussion
-複数カメラのフレームを IO_ENV から MOT_ENV に渡す方法を調査し、
-通信量、遅延、依存関係、障害時の扱いを比較してください。
+software-engineering-skills:project-discovery を使って、このリポジトリの映像取得機能の現状と未決事項を整理してください。
+software-engineering-skills:requirements-engineering を使って、複数カメラ対応の機能要件と受け入れ条件を整理してください。
 ```
 
-結論は検討材料です。性能や適用可否は、対象環境での検証とユーザーの判断を経て決めます。
+[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、提案と合意済み要件を区別します。
 
-### 承認済み要件から設計する
-
-`flow-design` は、承認済み要件を基に責務やインターフェース、代替案と障害時の扱いを検討します。設計に必要な要件が未承認の場合は、前提と未決事項として扱います。
+### Research Agent Skills：調査と実験
 
 ```text
-$flow-design
-docs/requirements/sot-detection-evaluation.md を基に、
-MOT 中核と SOT 実行環境の責務とインターフェースを設計してください。
+research-agent-skills:literature-review を使って、Detection と SOT を組み合わせた MOT の先行研究を調査してください。
+research-agent-skills:experimental-design を使って、追跡精度と処理遅延を比較する実験を計画してください。
 ```
 
-### 計画から実装・レビューまで進める
-
-`create-task` は依頼から4項目のタスクを整理し、承認後に Issue を作成します。`flow-development` は Issue を起点にタスク種別に応じて調査・設計・実装・検証・独立レビュー・PR を扱います。未決事項に直接依存する作業のみ保留し、承認済みの独立した範囲は進めます。
-
-```text
-$create-task IO_ENV の映像取得機能を開発するタスクを作成してください。
-$flow-development #123
-```
-
-この例では作成済み Issue の承認済み範囲を実行します。未決事項に直接依存する部分は保留し、独立して実行できる作業を続けます。Issue 作成・push・PR 作成には対象リポジトリの権限と、その操作を含む承認が必要です。最終的な PR 承認とマージは人間が行います。
-
-### 個別の工程を依頼する
-
-必要な工程だけを取り出して依頼することもできます。各 Skill は対象となる要件・設計・計画や、その承認状態を確認します。
-
-```text
-$wf-plan 承認済み設計を基に、IO_ENV 実装のタスクと完了条件を作成してください。
-$wf-test 承認済み仕様を基に、映像保存のテストケースを整理してください。
-$wf-verify この変更に必要なテストを実行し、未検証事項も報告してください。
-$wf-review この変更を要件・設計・テストの観点から独立レビューしてください。
-$wf-issue 承認済み計画に対応する既存 Issue を調査し、起票案を作ってください。
-```
-
-実装、ブランチ、PR の工程には、それぞれ `$wf-implement`、`$wf-branch`、`$wf-pr` を使います。
-
-### 調査や進捗を報告する
-
-`wf-report` は、必要な調査・議論・実験・進捗を、読み手に合わせて報告書に整理します。すべての作業で報告書を作るわけではありません。
-
-```text
-$wf-report
-IO_ENV の検討記録を読み、決定事項と未決事項を報告書にまとめてください。
-```
-
-タスク固有の報告書はタスクの `report.md`、複数タスクにまたがる報告などは `worklog/reports/` に保存します。会話・議論のログや承認済み仕様とは区別し、事実と提案、実測と期待、未検証事項を明示します。
-
-権限・認証などで操作が失敗した場合は、実施済みの内容とともに、状況に合った手動コマンド・確認方法・再開点を案内します。
+スキルを利用する前に、必要なライセンス、依存関係、ネットワークアクセス、ファイル変更を確認します。プラグイン導入はそれらの操作を包括的に承認するものではありません。権限・認証などで操作が失敗した場合は、実施済みの内容とともに、状況に合った手動コマンド・確認方法・再開点を案内します。
 
 ## 記録と成果物
 
-- `worklog/tasks/issue-{番号}-{要約}/`：Issue の写しと、必要に応じ調査・計画・レビュー・報告および簡潔な経緯。過去の `worklog/` は保持します。
-- `worklog/reports/`：調査、技術判断、実験結果や進捗の報告書。`data/output/` は実験の生データ・生成物に使います。
-- `.codex/guidelines/`：現在の Agent/Codex 運用規則。
-- `docs/requirements/`：承認済み要件。承認済み設計・判断・実装計画は必要に応じて `docs/architecture/`、`docs/decisions/`、`docs/plans/` に記録します。
-
-詳しい手順と、実際に検証済みの範囲は [マルチエージェントの検討環境](.codex/guidelines/multi-agent-workflow.md) を参照してください。
+報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
