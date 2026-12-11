@@ -11,6 +11,7 @@
 
 ## 計画と検証結果
 
+- [IO_ENV―Track_ENV 間の Zenoh 受け渡し構成案](architecture/io-track-zenoh-validation.md)：今後の開発の主軸となる構成。固定BBOXを使う初期検証から進め、通信契約とデータ保持方式は今後決定する。
 - [Zenoh によるデータ共有への移行計画](plans/zenoh-container-data-sharing.md)：2026-11-28 に承認された計画。実施状況は検証記録を参照。
 - [Zenoh データ共有 PoC の検証記録](research/zenoh-poc-results.md)：検証環境、実施結果と未検証事項。
 

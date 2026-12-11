@@ -2,6 +2,8 @@
 
 複数のDetection結果やSOTを元に、なるべく依存を減らしたMOT開発。
 
+今後の開発は [IO_ENV と Track_ENV を Zenoh で接続する構成](docs/architecture/io-track-zenoh-validation.md)を主軸とし、固定BBOXによる初期検証から進めます。通信契約やデータ保持方式などの詳細は未決定です。
+
 ## ディレクトリ構成
 
 主要なファイルとディレクトリは次のとおりです。
