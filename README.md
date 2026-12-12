@@ -185,7 +185,7 @@ docker compose -p miohiki-ab-demo down
 
 両サービスは Zenoh の peer / TCP で接続し、それぞれの Queryable がメモリに保持した画像を応答します。取得側は必要なタイミングで Query を発行します。`HD`、`FHD`、`QHD` を指定でき、各画像は既定で 2 秒ごとに 3 フレームを巡回します。結果の `id`、`generation`、`size`、`sha256` は応答データから検証されます。環境変数 `FRAME_INTERVAL` で更新周期を変更できます。応答なしはタイムアウトとして扱います。
 
-各サービスは独立した `pyproject.toml` と `uv.lock` で Zenoh と pytest を管理し、uv でコンテナのシステム Python に同期します。Python 3.9 は互換性検証用です。旧 RDMA 調査の経緯は [調査結果](docs/research/rdma-poc-outcome.md) を参照してください。
+各サービスは独立した `pyproject.toml` と `uv.lock` で Zenoh と pytest を管理し、uv でコンテナのシステム Python に同期します。Python 3.9 は互換性検証用です。
 
 ### 単体テスト
 
@@ -209,17 +209,14 @@ done
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針
-- [ドキュメント索引](docs/README.md)：要件、設計、計画と検証結果
+- [IO_ENV と Track_ENV の Zenoh 構成](docs/architecture/io-track-zenoh-validation.md)：今後の開発方針と初期検証
 - [引継ぎと成果物の扱い](.codex/guidelines/worklog-policy.md)：報告と引継ぎ
 - [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
-- [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
-- [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
-- [MOT 要件定義書（現行状態）](docs/requirements/mot-requirements.md)：機能要件・非機能要件・受け入れ条件と未決事項
 - [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
 - [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：専門 Agent と成果物の扱い
 
-要件は `docs/requirements/`、現行運用規則は `.codex/guidelines/` を参照してください。
+開発方針は Zenoh 構成文書、現行運用規則は `.codex/guidelines/` を参照してください。
 
 開発作業での Agent の役割と委譲方法は [開発段階の方針](.codex/guidelines/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
 
@@ -254,7 +251,6 @@ software-engineering-skills:project-discovery を使って、このリポジト�
 software-engineering-skills:requirements-engineering を使って、複数カメラ対応の機能要件と受け入れ条件を整理してください。
 ```
 
-[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、提案と合意済み要件を区別します。
 
 ### Research Agent Skills：調査と実験
 

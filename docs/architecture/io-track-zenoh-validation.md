@@ -3,7 +3,6 @@
 - 状態: 今後の開発の主軸となる初期検証の構成方針。Zenoh SHM を利用する共有メモリ風の Pull 型を採用し、詳細設計・通信契約は未確定
 - 作成日: 2026-12-11
 - 対象: IO_ENV と Track_ENV の1対1接続による画像フレーム・初期化情報・追跡結果の受け渡し
-- 関連資料: [Zenoh データ共有 PoC の検証記録](../research/zenoh-poc-results.md)、[MOT 要件定義書](../requirements/mot-requirements.md)
 
 > 今後の開発は、本書のIO_ENVとTrack_ENVをZenohで接続する構成を主軸に進める。コンテナ間データ交換はZenohに統一し、Zenoh SHMを利用する共有メモリ風のPull型を目指す。同一ホストではZenoh SHMによる転送最適化を利用し、別ホストではZenohのネットワーク転送を利用する。初期検証の範囲と構成を示す方針であり、既存のZenoh PoC実装仕様は変更しない。具体的なZenoh API、データ保持方法、通信契約は未確定。
 
@@ -75,4 +74,4 @@ flowchart LR
 
 ## 関連する既存検証との区別
 
-[Zenohデータ共有PoC](../research/zenoh-poc-results.md)ではQuery/Queryableによる双方向Pullを検証済みである。本構成方針ではPull型のデータ交換とZenoh SHMの利用を目指すが、Query/Queryableを含む具体APIの採用、SHMの実行環境での有効化、および本構成での実通信の成立は今後確認する。
+Zenohデータ共有PoCではQuery/Queryableによる双方向Pullを検証済みである。本構成方針ではPull型のデータ交換とZenoh SHMの利用を目指すが、Query/Queryableを含む具体APIの採用、SHMの実行環境での有効化、および本構成での実通信の成立は今後確認する。
