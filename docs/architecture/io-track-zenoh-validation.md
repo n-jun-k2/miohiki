@@ -56,6 +56,24 @@ flowchart LR
 
 各モデルの依存関係、重み、ライセンス、実行に必要なハードウェア、MixFormerV2 の対象モデルに対応する具体的な設定は、実装時に確認する。現時点で各コンテナの実装や動作は未検証である。
 
+## SOT 候補の評価観点
+
+候補の比較では、同一ベンチマーク・同一指標で追跡精度を確認し、計算効率と遮蔽後の再捕捉も評価する。公開値は計測条件が異なるため、速度を直接比較する際は機材と計測範囲をそろえる。以下の公開値は参考値であり、本構成での実測結果ではない。
+
+- **追跡精度**：LaSOT の Success AUC、GOT-10k の AO などを用いる。
+- **計算効率**：パラメータ数、FLOPs、処理速度を確認する。
+- **遮蔽後の再捕捉**：再出現時に同じ対象を発見できるか、不在中の誤出力を抑えられるかを確認する。
+
+| 候補 | 期待する特徴と評価観点 | 公開結果の参考値 |
+| --- | --- | --- |
+| [HCAT](https://arxiv.org/abs/2203.13537) | 階層的 cross-attention によるテンプレートと探索画像の照合で、追跡精度と計算効率を両立できるか。 | 著者実装の公表値は GPU 195 FPS、CPU 45 FPS。画像切り出しなどの前後処理を含まない。 |
+| [MixFormerV2-S](https://arxiv.org/abs/2305.15896) | 予測トークンによる BBOX 推定と蒸留による小型化で、位置・サイズの精度を維持できるか。 | LaSOT Success AUC 60.6、CPU 30 FPS（Xeon Gold 6230R）。 |
+| [LightFC-vit](https://arxiv.org/abs/2310.05392) | TinyViT と相互相関、軽量な BBOX 推定ヘッドを用い、精度向上が追加の計算コストに見合うか。 | 5.5M パラメータ、2.48 GFLOPs、RTX 3090 Ti で 202 FPS。著者報告では標準 LightFC より LaSOT Success AUC が3ポイント向上。[公式実装](https://github.com/LiYunfengLYF/LightFC) |
+| [Siam R-CNN](https://openaccess.thecvf.com/content_CVPR_2020/papers/Voigtlaender_Siam_R-CNN_Visual_Tracking_by_Re-Detection_CVPR_2020_paper.pdf) | 初期対象の外観と追跡履歴を使う再検出で、長い遮蔽後の再捕捉と不在中の誤出力を評価する。再捕捉の比較対照としても検討する。 | VOT2018-LT F-score 66.8%、標準構成は V100 で 4.7 FPS。 |
+| [DaSiamRPN-LT](https://arxiv.org/abs/1808.06048) | 類似背景を識別し、対象を見失った際に局所探索から広域探索へ切り替える。再捕捉率・復帰時間・誤再捕捉率を評価する。 | 長期追跡で 110 FPS（TITAN X）と著者が報告。 |
+
+上の MixFormerV2-S と LightFC-vit は別々の比較対象として記載している。前節の `MixFormerV2-SLightFC-vit` との対応と、それぞれのコンテナ展開方法は未決定である。DaSiamRPN の長期追跡構成の採用方法も実装時に確認する。
+
 ## 初期検証の流れ
 
 1. IO_ENVが動画ファイルを読み、先頭からフレームを順次Zenohへ書き込む。
