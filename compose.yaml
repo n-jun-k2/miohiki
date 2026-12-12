@@ -15,6 +15,7 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
 
   io-env-viewer:
+    x-description: "IO_ENV が Zenoh で配信した画像を受信・表示する確認用サービス"
     build:
       context: .
       dockerfile: docker/io-env/Dockerfile
