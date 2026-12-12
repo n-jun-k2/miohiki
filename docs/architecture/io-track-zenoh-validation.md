@@ -43,6 +43,18 @@ flowchart LR
 
 ここでいう「共有メモリ風」は、アプリケーションがZenoh上のデータ領域を読み書きし、Zenoh SHMが同一ホスト上の転送を最適化する構成を指す。アプリケーションがOS共有メモリやDocker IPCを直接扱うことは意味しない。画像はIO_ENVからZenohへ書き込み、Track_ENVがPullし、結果はTrack_ENVから書き込み、IO_ENVがPullする双方向のデータフローである。
 
+## Track_ENV で利用する SOT
+
+次の3種類の単一物体追跡（SOT）は、それぞれ独立したコンテナサービスに展開する。各サービスを Track_ENV と呼び、1つの Track_ENV で1種類の SOT を動かす方針とする。
+
+- [HCAT](https://github.com/chenxin-dlut/HCAT)
+- [MixFormerV2-SLightFC-vit](https://github.com/MCG-NJU/MixFormerV2)
+- [Siam R-CNN](https://github.com/RWTHVision/SiamR-CNN)
+
+各コンテナはそれぞれのモデルと実行環境を持ち、IO_ENV との画像・初期化情報・追跡結果の交換には Zenoh を利用する。初期検証は従来どおり IO_ENV と選択した1つの Track_ENV の1対1接続を対象とする。3種類の同時稼働や結果の統合方法は未決定である。
+
+各モデルの依存関係、重み、ライセンス、実行に必要なハードウェア、MixFormerV2 の対象モデルに対応する具体的な設定は、実装時に確認する。現時点で各コンテナの実装や動作は未検証である。
+
 ## 初期検証の流れ
 
 1. IO_ENVが動画ファイルを読み、先頭からフレームを順次Zenohへ書き込む。
