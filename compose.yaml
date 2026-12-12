@@ -1,5 +1,6 @@
 services:
   io-env:
+    x-description: "動画またはカメラの映像を取得・表示し、Zenoh で配信するサービス"
     build:
       context: .
       dockerfile: docker/io-env/Dockerfile
@@ -15,6 +16,7 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
 
   io-env-viewer:
+    x-description: "IO_ENV が Zenoh で配信した画像を受信・表示する確認用サービス"
     build:
       context: .
       dockerfile: docker/io-env/Dockerfile
@@ -27,23 +29,3 @@ services:
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
     command: ["python", "-u", "-m", "io_env.zenoh_frame_viewer"]
-
-  service-a:
-    build:
-      context: .
-      dockerfile: docker/service-a/Dockerfile
-    init: true
-    environment:
-      SERVICE_NAME: service-a
-      ZENOH_LISTEN: tcp/0.0.0.0:7447
-
-  service-b:
-    build:
-      context: .
-      dockerfile: docker/service-b/Dockerfile
-    init: true
-    environment:
-      SERVICE_NAME: service-b
-      ZENOH_LISTEN: tcp/0.0.0.0:7447
-      ZENOH_CONNECT: tcp/service-a:7447
-      FRAME_OFFSET: "1"

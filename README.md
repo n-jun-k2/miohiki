@@ -10,22 +10,14 @@
 
 ```text
 .
-├── compose.yaml                  # IO_ENV・サービス A・B の Compose 設定
+├── compose.yaml                  # IO_ENV の Compose 設定
 ├── compose.usb-camera.yaml       # USB カメラ用の追加設定
 ├── docker/
-│   ├── io-env/Dockerfile         # IO_ENV のイメージ
-│   ├── service-a/Dockerfile      # Python 3.12 のイメージ
-│   └── service-b/Dockerfile      # Python 3.9 のイメージ
+│   └── io-env/Dockerfile         # IO_ENV のイメージ
 ├── src/
-│   ├── common/                   # 両サービスで使うコード
-│   ├── io_env/                   # IO_ENV のコードと uv 依存定義
-│   ├── service_a/                # A のコードと uv の依存定義・ロック
-│   └── service_b/                # B のコードと uv の依存定義・ロック
-├── tests/                        # 単体テスト（common/ は共通、io_env/ は IO_ENV 用）
-├── data/                         # 各イメージにコピーする検証データ
-│   ├── HD/                       # HD のフレーム画像
-│   ├── FHD/                      # FHD のフレーム画像
-│   └── QHD/                      # QHD のフレーム画像
+│   └── io_env/                   # IO_ENV のコードと uv 依存定義
+├── tests/                        # 単体テスト（io_env/ は IO_ENV 用）
+├── data/                         # 各自が用意する動画などのデータ
 ├── docs/                         # 要件・設計・調査の正本
 ├── .agents/plugins/              # Plugin Marketplace の設定
 ├── .codex/                       # Codex の設定・Agent 定義・ガイドライン
@@ -129,10 +121,10 @@ INPUT_SOURCE=camera CAMERA_ID=0 docker compose up --build io-env io-env-viewer
 Consumerを先に起動します。Publisher A/Bそれぞれのendpointへ接続し、計4 Sampleを待ち受けます。
 
 ```bash
-docker compose -p issue19-zenoh build service-a io-env
+docker compose -p issue19-zenoh build io-env
 docker network create issue19-peer-check
 docker run --detach --name issue19-consumer --network issue19-peer-check \
-  -v "$PWD/tests/io_env:/tests/io_env:ro" issue19-zenoh-service-a \
+  -v "$PWD/tests/io_env:/tests/io_env:ro" issue19-zenoh-io-env \
   python /tests/io_env/zenoh_frame_consumer.py \
   --endpoint tcp/issue19-publisher-a:7447 \
   --endpoint tcp/issue19-publisher-b:7448 \
@@ -171,55 +163,20 @@ Consumerはstream別のframe sequence、重複sequence、missing rangeをJSON su
 Consumer未接続の状態でPublisher CLIを実行すると、各フレームのJPEG encode回数と平均/p95時間、Zenoh `put` 呼び出しの平均/p95/max時間、process CPU時間、peak RSSを出力します。`put` はdelivery acknowledgmentではなく、測定結果は合成640x480画像の送信側値です。実描画映像と受信配達時間の性能を示すものではありません。確認後、`docker rm -f issue19-consumer issue19-publisher-a issue19-publisher-b` と `docker network rm issue19-peer-check` で名前付きtest containerと専用networkを削除します。
 このPublisher CLIは合成JPEGを送る開発確認用です。通常のCapture画像の送信は上のCompose起動方法を使います。
 
-## Zenoh の動作確認
-
-Docker Engine と Docker Compose が必要です。`data/HD/`、`data/FHD/`、`data/QHD/` の `frame_001.png`〜`frame_003.png` を用意し、リポジトリのルートから実行します。各イメージは画像のコピーを `/data` に持ち、データ転送には共有 Volume や IPC を使いません。入力画像を変更した場合は再ビルドしてください。
-
-```bash
-docker compose -p miohiki-ab-demo up --build -d service-a service-b
-docker compose -p miohiki-ab-demo logs
-docker compose -p miohiki-ab-demo exec -T service-a python -m common.zenoh_frames service-b HD
-docker compose -p miohiki-ab-demo exec -T service-b python -m common.zenoh_frames service-a QHD
-docker compose -p miohiki-ab-demo down
-```
-
-両サービスは Zenoh の peer / TCP で接続し、それぞれの Queryable がメモリに保持した画像を応答します。取得側は必要なタイミングで Query を発行します。`HD`、`FHD`、`QHD` を指定でき、各画像は既定で 2 秒ごとに 3 フレームを巡回します。結果の `id`、`generation`、`size`、`sha256` は応答データから検証されます。環境変数 `FRAME_INTERVAL` で更新周期を変更できます。応答なしはタイムアウトとして扱います。
-
-各サービスは独立した `pyproject.toml` と `uv.lock` で Zenoh と pytest を管理し、uv でコンテナのシステム Python に同期します。Python 3.9 は互換性検証用です。旧 RDMA 調査の経緯は [調査結果](docs/research/rdma-poc-outcome.md) を参照してください。
-
-### 単体テスト
-
-既存コンテナ内で実行します。各コマンドはリポジトリのルートで実行してください。共通テストは各コンテナの一時ディレクトリにコピーします。IO_ENV 固有テストは上記の IO_ENV 用コマンドで実行します。
-
-```bash
-for service in service-a service-b; do
-  test_dir=$(docker compose -p miohiki-ab-demo exec -T "$service" mktemp -d)
-  docker compose -p miohiki-ab-demo cp tests/common/. "$service:$test_dir/"
-  docker compose -p miohiki-ab-demo cp pytest.ini "$service:$test_dir/pytest.ini"
-  docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" --collect-only -q
-  docker compose -p miohiki-ab-demo exec -T -e PYTHONPATH=/app "$service" python -m pytest -c "$test_dir/pytest.ini" "$test_dir" -v
-done
-```
-
-テスト実装は [単体テスト方針](.codex/guidelines/unit-test-policy.md) を参照してください。
-
 ## 索引
 
 - [ディレクトリ構成](#ディレクトリ構成)：主要なファイルと役割
 - [Codex での進め方](#codex-での進め方)：要件整理、技術調査、設計、開発の依頼例
 - [記録と成果物](#記録と成果物)：議論記録と承認済み文書の保存先
 - [共通の作業ルール](AGENTS.md)：作業方針
-- [ドキュメント索引](docs/README.md)：要件、設計、計画と検証結果
+- [IO_ENV と Track_ENV の Zenoh 構成](docs/architecture/io-track-zenoh-validation.md)：今後の開発方針と初期検証
 - [引継ぎと成果物の扱い](.codex/guidelines/worklog-policy.md)：報告と引継ぎ
 - [コーディング・設計規約](.codex/guidelines/coding-standards.md)：設計・実装・テスト・レビューの共通規約
 - [Git・ブランチ・PR のルール](.codex/guidelines/git-workflow.md)：ブランチ命名、コミット、レビュー、PR の運用
-- [RDMA Pull の検証方針](docs/rdma-pull-validation-policy.md)：サービス A・B 間の画像取得と検証段階
-- [プロジェクト要件の概要](docs/requirements/mot-project-overview.md)：合意済み方針、提案、未決事項
-- [MOT 要件定義書（現行状態）](docs/requirements/mot-requirements.md)：機能要件・非機能要件・受け入れ条件と未決事項
 - [ガイドライン一覧](.codex/guidelines/README.md)：現行の Agent/Codex 運用規則
 - [マルチエージェントの使い方](.codex/guidelines/multi-agent-workflow.md)：専門 Agent と成果物の扱い
 
-要件は `docs/requirements/`、現行運用規則は `.codex/guidelines/` を参照してください。
+開発方針は Zenoh 構成文書、現行運用規則は `.codex/guidelines/` を参照してください。
 
 開発作業での Agent の役割と委譲方法は [開発段階の方針](.codex/guidelines/development-agent-policy.md) を参照してください。実装担当には実行環境で利用可能な汎用 `worker` を使います。
 
@@ -254,7 +211,6 @@ software-engineering-skills:project-discovery を使って、このリポジト�
 software-engineering-skills:requirements-engineering を使って、複数カメラ対応の機能要件と受け入れ条件を整理してください。
 ```
 
-[要件定義書テンプレート](docs/requirements/requirements-specification-template.md) は複製して使い、提案と合意済み要件を区別します。
 
 ### Research Agent Skills：調査と実験
 

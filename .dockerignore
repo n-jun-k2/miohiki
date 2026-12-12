@@ -2,13 +2,6 @@
 !src/
 !src/**
 !pytest.ini
-!data/
-!data/HD/
-!data/HD/**
-!data/FHD/
-!data/FHD/**
-!data/QHD/
-!data/QHD/**
 **/__pycache__/
 **/*.py[cod]
 **/.venv/

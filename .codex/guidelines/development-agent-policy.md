@@ -1,6 +1,6 @@
 # 開発段階のエージェント構成方針（承認済み）
 
-2026-11-25 にユーザーが承認。実装には利用可能な汎用 `worker` を使い、専用定義は追加しない。既存合意は [現在の要件](../../docs/requirements/mot-project-overview.md) と [SOT・Detection の方針](../../docs/requirements/sot-detection-evaluation.md) を参照する。
+2026-11-25 にユーザーが承認。実装には利用可能な汎用 `worker` を使い、専用定義は追加しない。現行の開発方針は [IO_ENV と Track_ENV の Zenoh 構成](../../docs/architecture/io-track-zenoh-validation.md) を参照する。
 
 ## 基本方針
 
