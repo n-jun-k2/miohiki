@@ -1,5 +1,6 @@
 services:
   io-env:
+    x-description: "動画またはカメラの映像を取得・表示し、Zenoh で配信するサービス"
     build:
       context: .
       dockerfile: docker/io-env/Dockerfile
