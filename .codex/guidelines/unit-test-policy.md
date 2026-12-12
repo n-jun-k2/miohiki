@@ -11,6 +11,6 @@
 - テスト関数の引数と戻り値に型注釈を付け、必要に応じて assert のメッセージに `case` を含める。
 - ルートの `pytest.ini` で `disable_test_id_escaping_and_forfeit_all_rights_to_community_support = True` を設定し、日本語のテスト ID を表示する。
 - 要件・設計に対応した正常系・異常系・境界を、変更のリスクに応じて検証する。未実施や環境制約は報告する。
-- テストを対応するサービスの既存コンテナで実行し、共通テストは service-a と service-b の両方で実行する。`pytest --collect-only` と `pytest -v` による日本語 ID および結果を確認する。環境固有の対象がある場合は適用範囲と理由を明記する。
+- テストを対応するサービスの既存コンテナで実行する。`pytest --collect-only` と `pytest -v` による日本語 ID および結果を確認する。環境固有の対象がある場合は適用範囲と理由を明記する。
 
 既存コンテナでの実行方法は [README.md](../../README.md) を参照する。
