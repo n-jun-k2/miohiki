@@ -1,4 +1,7 @@
-"""Issue #18/#45契約に沿って画像SampleをZenohへ送信する。"""
+"""JPEG フレームとメタデータを同一の Zenoh Sample として配信する。
+
+キー、時刻、処理経路の形式は Issue #18 および #45 の通信契約に従う。
+"""
 
 from __future__ import annotations
 
@@ -9,75 +12,25 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from enum import IntEnum, StrEnum
-from typing import Literal, NotRequired, Protocol, TypedDict
+from typing import NotRequired, Protocol, TypedDict
 
 import zenoh
 
 from io_env.annotated_publisher import PublishedFrame, SourceTime
+from io_env.bbox import validate_bbox_for_frame
+from io_env.enums.zenoh_publisher import (
+    AnnotatedFrameKey,
+    FrameEncoding,
+    FrameIdentity,
+    OverlayProfile,
+    PathAction,
+    PathService,
+    TimestampFormat,
+    ZenohSetting,
+)
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-class AnnotatedFrameKey(StrEnum):
-    """描画済みフレームのZenoh key prefix。"""
-
-    PREFIX = "miohiki/io-env/annotated-frames/v1"
-
-
-class FrameIdentity(StrEnum):
-    """固定のIO_ENV画像stream identity。"""
-
-    IO_ENV = "io-env"
-    VIDEO = "video"
-    VIEWER = "viewer"
-
-
-class FrameEncoding(StrEnum):
-    """JPEG SampleのZenoh encoding。"""
-
-    JPEG = "image/jpeg"
-
-
-class OverlayProfile(StrEnum):
-    """Sample画像の描画状態。"""
-
-    BBOX_AND_TRACK_ID = "bbox+track_id"
-    RAW_FRAME = "raw"
-
-
-class PathService(StrEnum):
-    """path eventに記録する論理サービス名。"""
-
-    IO_ENV = "io_env"
-
-
-class PathAction(StrEnum):
-    """IO_ENVがpathへ記録するイベント。"""
-
-    PUBLISH = "publish"
-
-
-class ZenohSetting(IntEnum):
-    """Wire contractとZenoh設定の固定上限。"""
-
-    SCHEMA_VERSION = 1
-    MAXIMUM_IDENTIFIER_CHARACTERS = 64
-    MAXIMUM_PATH_EVENTS = 32
-    MAXIMUM_PATH_BYTES = 5 * 1024
-    INITIAL_PATH_EVENT_COUNT = 1
-    UINT64_MAX = (1 << 64) - 1
-
-
-class TimestampFormat(StrEnum):
-    """契約で使用するUTC RFC3339 timestampの固定要素。"""
-
-    UTC_SUFFIX = "Z"
-    RFC3339_UTC_PATTERN = (
-        r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"
-        r"(?:\.\d+)?Z$"
-    )
 
 
 class PathEvent(TypedDict):
@@ -101,13 +54,16 @@ class FrameMetadata(TypedDict):
     width_px: int
     height_px: int
     path: list[PathEvent]
+    initial_bbox: NotRequired[InitialBoundingBoxMetadata]
 
 
-class ClockSync(TypedDict):
-    """source clockのUTC同期情報。"""
+class InitialBoundingBoxMetadata(TypedDict):
+    """Frameに対応する固定初期BBOXのpixel値。"""
 
-    state: Literal["synced", "unsynced", "unknown"]
-    uncertainty_ns: int
+    x_px: int
+    y_px: int
+    width_px: int
+    height_px: int
 
 
 class PublisherEntity(Protocol):
@@ -167,7 +123,11 @@ class ZenohSession(Protocol):
 
 @dataclass(frozen=True)
 class FramePublisherSettings:
-    """IO_ENVの論理IDとZenoh接続先。"""
+    """配信元の識別子、接続先、および画像の描画状態。
+
+    io_env_id と camera_id はキーの一部となる。接続先と待受先は
+    空文字ならそれぞれ明示設定しない。overlay_profile は画像内の描画状態を示す。
+    """
 
     io_env_id: str
     camera_id: str
@@ -183,7 +143,7 @@ def is_valid_identifier(identifier: str) -> bool:
         identifier: 検証する論理ID。
 
     Returns:
-        ASCIIの英数字、underscore、hyphenだけで構成されたIDならTrue。
+        1〜64文字の ASCII 英数字、アンダースコア、ハイフンのみなら True。
     """
     if not isinstance(identifier, str):
         return False
@@ -199,7 +159,7 @@ def build_frame_key(settings: FramePublisherSettings, session_id: str) -> str:
 
     Args:
         settings: Publisherとcameraの安定ID。
-        session_id: このPublisher process固有のUUIDv4。
+        session_id: この Publisher インスタンスを識別する UUIDv4。
 
     Returns:
         Issue #18で定義するannotated frame key。
@@ -238,19 +198,28 @@ def is_uuid_v4(value: str) -> bool:
 
 
 def make_zenoh_config(settings: FramePublisherSettings) -> zenoh.Config:
-    """multicast discoveryを止めたpeer設定を作る。
+    """探索を無効にし、共有メモリを有効にした peer 設定を作る。
 
     Args:
-        settings: 任意のlisten/connect endpoint。
+        settings: 明示的な待受先と接続先。空文字の項目は設定しない。
 
     Returns:
-        Zenoh Sessionを開く設定。
+        セッション開始時に使用する Zenoh 設定。
+
+    Notes:
+        マルチキャストと gossip の探索を無効にする。共有メモリと転送最適化の
+        設定を有効にするが、この設定だけでは実際に共有メモリが使われたことを
+        確認できない。利用には Zenoh と実行環境の対応も必要。
     """
     config = zenoh.Config()
     config.insert_json5("mode", '"peer"')
     config.insert_json5("scouting/multicast/enabled", "false")
     config.insert_json5("scouting/gossip/enabled", "false")
-    config.insert_json5("transport/shared_memory/enabled", "false")
+    config.insert_json5("transport/shared_memory/enabled", "true")
+    config.insert_json5(
+        "transport/shared_memory/transport_optimization/enabled",
+        "true",
+    )
     if settings.listen_endpoint:
         config.insert_json5(
             "listen/endpoints", json.dumps([settings.listen_endpoint])
@@ -263,10 +232,10 @@ def make_zenoh_config(settings: FramePublisherSettings) -> zenoh.Config:
 
 
 def build_path_event(timestamp: datetime) -> PathEvent:
-    """IO_ENV publish試行をUTC millisecondで表す。
+    """IO_ENV の送信経路イベントを UTC のミリ秒精度で作る。
 
     Args:
-        timestamp: Send API呼出し直前に採る時刻。
+        timestamp: タイムゾーン付きのイベント時刻。UTC に変換する。
 
     Returns:
         `{service, action, at}` のpath event。
@@ -293,19 +262,23 @@ def build_metadata_attachment(
     session_id: str,
     timestamp: datetime | Callable[[], datetime],
 ) -> bytes:
-    """JPEG frameに対応するcompact JSON metadata attachmentを作る。
+    """JPEG フレームに添付する UTF-8 JSON メタデータを作る。
 
     Args:
-        frame: JPEG payload、連番、source time、寸法。
-        settings: IO_ENVとcameraの論理ID。
-        session_id: Publisher processのUUIDv4。
-        timestamp: publish直前のUTC時刻、またはその時刻を得る関数。
+        frame: JPEG、連番、入力元時刻、画像寸法、任意の初期 BBOX。
+        settings: 配信元 ID と描画状態を含む設定。
+        session_id: Publisher インスタンスの UUIDv4。
+        timestamp: タイムゾーン付き時刻、または経路イベント作成時に呼ぶ関数。
 
     Returns:
-        UTF-8 compact JSON attachment bytes。
+        同一 Sample の attachment に格納する UTF-8 JSON バイト列。
 
     Raises:
-        ValueError: identity、frame値、path上限が不正な場合。
+        ValueError: 識別子、フレーム情報、BBOX、時刻、または path 上限が不正な場合。
+
+    Notes:
+        path は IO_ENV の publish イベントを一つ含む。イベント時刻を取得した後に
+        JSON を生成するため、時刻は put の開始時刻そのものではない。
     """
     build_frame_key(settings, session_id)
     if type(frame.frame_seq) is not int or not 0 <= frame.frame_seq <= ZenohSetting.UINT64_MAX:
@@ -331,6 +304,15 @@ def build_metadata_attachment(
         "height_px": frame.height_px,
         "path": [],
     }
+    if frame.initial_bbox is not None:
+        validate_bbox_for_frame(frame.initial_bbox, frame.width_px, frame.height_px)
+        x_px, y_px, width_px, height_px = frame.initial_bbox
+        metadata["initial_bbox"] = {
+            "x_px": x_px,
+            "y_px": y_px,
+            "width_px": width_px,
+            "height_px": height_px,
+        }
     event_timestamp = timestamp() if callable(timestamp) else timestamp
     path = [build_path_event(event_timestamp)]
     encoded_path = json.dumps(path, separators=(",", ":")).encode("utf-8")
@@ -343,16 +325,16 @@ def build_metadata_attachment(
 
 
 def validate_source_time(source_time: SourceTime) -> None:
-    """source timeがIssue #18のtagged shapeを持つか確認する。
+    """入力元時刻が種別ごとの通信契約に合うことを検証する。
 
     Args:
-        source_time: metadataへ入れるdomain付き時刻。
+        source_time: 種別と時刻情報を持つメタデータ。
 
     Returns:
         なし。
 
     Raises:
-        ValueError: kindまたは必要fieldの型が不正な場合。
+        ValueError: 種別、フィールド、型、値、または時計同期情報が不正な場合。
     """
     if not isinstance(source_time, dict):
         raise ValueError("source_timeはobjectで指定してください")
@@ -406,7 +388,7 @@ def validate_source_time(source_time: SourceTime) -> None:
 
 
 def is_rfc3339_utc_timestamp(timestamp: str) -> bool:
-    """UTC RFC3339 timestampかを判定する。
+    """末尾が Z の UTC RFC3339 形式で、有効な日時か判定する。
 
     Args:
         timestamp: 判定する文字列。
@@ -448,7 +430,7 @@ def validate_clock_sync(source_time: SourceTime) -> bool:
 
 
 class ZenohFramePublisher:
-    """Zenoh Sessionと固定keyのPublisherを再利用する送信先。"""
+    """一つの Zenoh セッションと固定キーの Publisher を再利用する送信先。"""
 
     def __init__(
         self,
@@ -461,14 +443,20 @@ class ZenohFramePublisher:
 
         Args:
             settings: IO_ENV identityとZenoh endpoint設定。
-            clock: publish時刻を返す関数。
-            session_id_factory: stream session IDを生成する関数。
+            clock: 送信経路イベント用のタイムゾーン付き時刻を返す関数。
+                省略時は現在の UTC 時刻を使用する。
+            session_id_factory: Publisher の UUIDv4 を生成する関数。
+                省略時は新しい UUIDv4 を生成する。
 
         Returns:
             なし。
 
         Raises:
-            Exception: SessionまたはPublisher宣言に失敗した場合。
+            ValueError: ID または生成された UUID が不正な場合。
+            Exception: セッションの開始または Publisher の宣言に失敗した場合。
+
+        Notes:
+            Publisher の宣言に失敗した場合、開いたセッションの解放を試みる。
         """
         self._settings = settings
         self._clock = clock or (lambda: datetime.now(timezone.utc))
@@ -504,7 +492,7 @@ class ZenohFramePublisher:
 
     @property
     def session_id(self) -> str:
-        """現在のPublisher process固有のUUIDv4を返す。
+        """この Publisher インスタンスの UUIDv4 を返す。
 
         Args:
             なし。
@@ -515,7 +503,7 @@ class ZenohFramePublisher:
         return self._session_id
 
     def publish(self, frame: PublishedFrame) -> None:
-        """JPEGとmetadataを一つのZenoh Sampleとして送る。
+        """JPEG とメタデータを一つの Zenoh Sample として送信する。
 
         Args:
             frame: 非同期queueから渡されたJPEGフレーム。
@@ -525,7 +513,10 @@ class ZenohFramePublisher:
 
         Raises:
             RuntimeError: close後に呼び出された場合。
-            ValueError: metadataがwire contractに適合しない場合。
+            ValueError: メタデータが通信契約に適合しない場合。
+
+        Notes:
+            put の正常終了は受信側への配達確認を意味しない。
         """
         if self._closed:
             raise RuntimeError("終了済みZenoh Publisherは再利用できません")
@@ -542,13 +533,17 @@ class ZenohFramePublisher:
         )
 
     def close(self) -> None:
-        """PublisherとSessionを解放する。
+        """Publisher を解除してからセッションを閉じる。
 
         Args:
             なし。
 
         Returns:
             なし。
+
+        Notes:
+            複数回呼び出しても解放処理は一度だけ行う。Publisher の解除に
+            失敗した場合もセッションの解放を試み、元の例外を送出する。
         """
         if self._closed:
             return

@@ -1,14 +1,18 @@
-"""Zenoh経由で受信したIO_ENV画像をウィンドウに表示する。"""
+"""Zenoh 経由の画像配信を目視確認するデバッグ用ビューアー。
+
+IO_ENV が配信する画像を受信・表示する。追跡処理には使用しない。
+"""
 
 from __future__ import annotations
 
 import os
-from enum import IntEnum, StrEnum
 
 import cv2
 import numpy as np
 import zenoh
 
+from common.logging_config import configure_logging
+from io_env.enums.zenoh_frame_viewer import ViewerEnvironment, ViewerKey, ViewerSetting, ViewerWindow
 from io_env.zenoh_publisher import (
     AnnotatedFrameKey,
     FrameIdentity,
@@ -17,39 +21,21 @@ from io_env.zenoh_publisher import (
 )
 
 
-class ViewerSetting(IntEnum):
-    """受信表示の固定待機時間。"""
-
-    IDLE_WAIT_MILLISECONDS = 10
-    KEY_CODE_MASK = 0xFF
-
-
-class ViewerKey(IntEnum):
-    """Viewerで受け付ける終了キー。"""
-
-    QUIT = ord("q")
-
-
-class ViewerEnvironment(StrEnum):
-    """Viewerが読み取る環境変数名。"""
-
-    CONNECT_ENDPOINT = "ZENOH_CONNECT"
-
-
-class ViewerWindow(StrEnum):
-    """受信画像を表示するウィンドウ名。"""
-
-    IMAGE = "IO_ENV image from Zenoh"
-
-
 def main() -> int:
-    """Zenohから画像を受信し、qキーで終了する。
+    """Zenoh の画像ストリームを購読し、受信 JPEG を表示する。
 
     Args:
         なし。
 
     Returns:
-        Viewerの終了コード。
+        q キーで終了した場合は 0。
+
+    Raises:
+        ValueError: ZENOH_CONNECT が指定されていない場合。
+
+    Notes:
+        対象キーに届いた Sample の payload を JPEG として復号する。
+        復号できない画像は表示しない。attachment は表示に使用しない。
     """
     endpoint = os.environ.get(ViewerEnvironment.CONNECT_ENDPOINT, "")
     if not endpoint:
@@ -85,4 +71,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    configure_logging()
     raise SystemExit(main())

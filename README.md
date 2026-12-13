@@ -15,7 +15,8 @@
 ├── docker/
 │   └── io-env/Dockerfile         # IO_ENV のイメージ
 ├── src/
-│   └── io_env/                   # IO_ENV のコードと uv 依存定義
+│   ├── io_env/                   # IO_ENV のコードと uv 依存定義
+│   └── common/                   # サービス間で共通利用するコード
 ├── tests/                        # 単体テスト（io_env/ は IO_ENV 用）
 ├── data/                         # 各自が用意する動画などのデータ
 ├── docs/                         # 要件・設計・調査の正本
@@ -45,6 +46,14 @@ Docker Engine、Docker Compose、およびホスト側で接続可能なX Server
 WSL2ではWSLgが提供するX11を使います。ComposeはWSLの `/tmp/.X11-unix` をコンテナにマウントし、`DISPLAY` の既定値を `:0` にします。WSLgが有効な通常のUbuntuではWindows側へX Serverを追加インストールする必要はありません。別のX Serverを使う場合は、コンテナから到達できる表示先を `DISPLAY` に設定してください。
 
 動画を再生するにはリポジトリのルートで実行します。動画のFPSに合わせてフレームを表示し、動画末尾で正常終了します。ウィンドウで `q` を押すと再生を終了します。動画を開けない場合はエラーを出して終了コード1、`VIDEO_PATH` が空の場合は終了コード2で終了します。
+
+初期BBOXは、最初に取得したフレームの中央に幅・高さ各25%で置き、動画の間は同じピクセル座標で固定します。必要なら `BBOX_X`、`BBOX_Y`、`BBOX_WIDTH`、`BBOX_HEIGHT` をすべて整数ピクセルで指定できます。4項目を一部だけ指定した場合や、フレーム外にはみ出す場合は設定エラーになります。
+
+```bash
+BBOX_X=320 BBOX_Y=180 BBOX_WIDTH=320 BBOX_HEIGHT=180 VIDEO_PATH=/data/videos/sample.mp4 docker compose run --rm io-env
+```
+
+IO_ENVと確認用viewerはZenohの同じSHM設定と共有IPC namespaceで起動します。アプリケーションはSHMとネットワーク転送で通信処理を切り替えません。SHM転送の実利用を含むTrack_ENVとの結合確認は別途行います。
 
 ```bash
 docker compose build io-env
@@ -85,13 +94,15 @@ usbipd detach --busid <BUSID>
 
 USB機器をWSLへattachしている間、その機器はWindows側アプリから利用できません。Linuxカーネルや機器のドライバーが映像デバイスを作成しない場合はOpenCVから取得できません。また、Docker Engineの実行環境から同じデバイスノードへアクセスできない構成では、このCompose設定でカメラを開けません。接続手順は[MicrosoftのWSL USBガイド](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)、Composeのデバイス指定は[Docker Composeのdevices仕様](https://docs.docker.com/reference/compose-file/container-spec/#devices)に基づきます。
 
-動画・カメラの表示中にウィンドウで `q` を押すとCaptureとウィンドウを解放して終了します。IO_ENVはPython 3.12とuvを使用し、`src/io_env/pyproject.toml` と `uv.lock` の依存をコンテナのシステムPythonに同期します。pytestの日本語ケース名はルートの `pytest.ini` で表示を設定しています。
+動画・カメラの表示中にウィンドウで `q` を押すとCaptureとウィンドウを解放して終了します。IO_ENVはPython 3.12とuvを使用し、`src/io_env/pyproject.toml` と `uv.lock` の依存をコンテナのシステムPythonに同期します。BBOXの座標計算と検証にはNumPyを使用します。pytestの日本語ケース名はルートの `pytest.ini` で表示を設定しています。
 
-読み込んだ最新フレームは `io_env.frame_store.LatestFrameStore` に1枚保持します。呼び出し側が作成した同じストアを `main(frame_store)`、`run_video(video_path, frame_store)` または `run_camera(camera_id, frame_store)` とフレーム利用側で共有してください。動画・カメラの取得を別スレッドで実行し、フレーム利用側から `get_latest()` を呼ぶことができます。初回取得前は `None`、取得後は保持画像を変更しない独立コピーを返します。
+映像入力の開始・解放とフレームの反復は共通モジュール `common.cv_helper` にまとめています。`open_video_capture` で Capture を開き、`read_frames` でフレームを順次取得します。
+
+ログのレベルと出力形式は `src/common/logging.ini` で共通管理します。各コンテナのエントリーポイントで `common.logging_config.configure_logging()` を呼び出して設定を読み込みます。既定では INFO 以上を標準エラー出力に出します。
 
 ### IO_ENV画像を別コンテナで表示する
 
-`io-env` はCapture画像をZenohで配信し、`io-env-viewer` が別コンテナで受信・表示します。BBOX/Track IDの描画処理は現行IO_ENVにないため、metadataは `overlay_profile: raw` です。
+`io-env` はCapture画像をZenohで配信し、デバッグ用サービス `io-env-viewer` が別コンテナで受信・表示します。viewerは画像配信の目視確認用であり、追跡処理には使用しません。BBOX/Track IDの描画処理は現行IO_ENVにないため、metadataは `overlay_profile: raw` です。
 
 ```bash
 docker compose up --build io-env io-env-viewer
@@ -112,7 +123,7 @@ INPUT_SOURCE=camera CAMERA_ID=0 docker compose up --build io-env io-env-viewer
 
 現行IO_ENVのCapture画像はrawとして送信します。実カメラからの実ウィンドウ表示は未確認です。
 
-`io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法と、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
+`io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法、指定BBOXと、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
 
 接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
 
