@@ -3,23 +3,31 @@
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime, timezone
 from typing import Protocol
+from unittest.mock import Mock
 
+import cv2
+import numpy as np
 import pytest
 
+from io_env import main as io_main
 from io_env.annotated_publisher import (
+    AnnotatedFramePublisher,
     CaptureUtcSourceTime,
     ClockSync,
     PublishedFrame,
     UnknownSourceTime,
 )
+from io_env.bbox import parse_bbox_input
 from io_env.zenoh_publisher import (
     FramePublisherSettings,
     OverlayProfile,
     ZenohFramePublisher,
     build_frame_key,
     build_metadata_attachment,
+    make_zenoh_config,
     validate_source_time,
 )
 
@@ -165,6 +173,93 @@ class ZenohModule(Protocol):
 settings = FramePublisherSettings(io_env_id="io-a", camera_id="cam-1")
 session_id = "123e4567-e89b-42d3-a456-426614174000"
 event_time = datetime(2026, 12, 9, 1, 2, 3, 456000, tzinfo=timezone.utc)
+
+bbox_delivery_cases = [
+    ("中央の既定BBOX", ("", "", "", ""), {"x_px": 6, "y_px": 3, "width_px": 4, "height_px": 2}),
+    ("環境変数で指定したBBOX", ("1", "2", "4", "3"), {"x_px": 1, "y_px": 2, "width_px": 4, "height_px": 3}),
+]
+
+
+@pytest.mark.parametrize("case,values,expected", bbox_delivery_cases, ids=[c[0] for c in bbox_delivery_cases])
+def test_frame_and_initial_bbox_are_published_together(
+    case: str,
+    values: tuple[str, str, str, str],
+    expected: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """入力画像と選択した初期 BBOX を同じ Sample に渡す。
+
+    Args:
+        case: ケース名。
+        values: BBOX 設定の入力文字列。
+        expected: 送信する BBOX の期待値。
+        monkeypatch: Zenoh と画面表示の代替に使う fixture。
+
+    Returns:
+        なし。
+    """
+    entity = MemoryEntity()
+    received = threading.Event()
+    original_put = entity.put
+
+    def record_put(payload: bytes, *, encoding: str, attachment: bytes) -> None:
+        """Sample を記録し、送信処理の完了を通知する。
+
+        Args:
+            payload: JPEG バイト列。
+            encoding: 画像の符号化形式。
+            attachment: メタデータ。
+
+        Returns:
+            なし。
+        """
+        original_put(payload, encoding=encoding, attachment=attachment)
+        received.set()
+
+    entity.put = record_put
+    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(MemorySession(entity)))
+    display = Mock()
+    display.waitKey.return_value = -1
+    monkeypatch.setattr(io_main, "cv2", display)
+    image = np.full((8, 16, 3), 100, dtype=np.uint8)
+    capture = Mock()
+    capture.read.side_effect = [(True, image), (False, None)]
+
+    with ZenohFramePublisher(settings, clock=lambda: event_time, session_id_factory=lambda: session_id) as zenoh_publisher:
+        with AnnotatedFramePublisher(publisher=zenoh_publisher) as frame_publisher:
+            io_main.display_frames(capture, 1, frame_publisher, parse_bbox_input(*values))
+            assert received.wait(timeout=2), case
+
+    assert len(entity.puts) == 1, case
+    jpeg, encoding, attachment = entity.puts[0]
+    decoded = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert decoded is not None and decoded.shape == image.shape, case
+    assert encoding == "image/jpeg", case
+    metadata = json.loads(attachment)
+    assert metadata["initial_bbox"] == expected, case
+    assert metadata["frame_seq"] == 0, case
+    assert metadata["publisher_session_id"] == session_id, case
+    assert (metadata["io_env_id"], metadata["camera_id"]) == ("io-a", "cam-1"), case
+
+
+shm_cases = [("SHM設定を有効にしてセッションとPublisherを開始する",)]
+
+
+@pytest.mark.parametrize("case", shm_cases, ids=[c[0] for c in shm_cases])
+def test_shm_configuration_and_real_session(case: str) -> None:
+    """実 Zenoh 設定とセッションの初期化を確認する。
+
+    Args:
+        case: ケース名。
+
+    Returns:
+        なし。
+    """
+    config = make_zenoh_config(settings)
+    assert json.loads(config.get_json("transport/shared_memory/enabled")) is True, case
+    assert json.loads(config.get_json("transport/shared_memory/transport_optimization/enabled")) is True, case
+    with ZenohFramePublisher(settings, session_id_factory=lambda: session_id) as publisher:
+        assert publisher.session_id == session_id, case
 
 cases = [
     pytest.param(
