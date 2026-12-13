@@ -1,0 +1,26 @@
+[project]
+name = "miohiki-lightfc"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch==2.7.1",
+    "torchvision==0.22.1",
+    "numpy<2",
+    "opencv-python-headless==4.5.5.64",
+    "PyYAML",
+    "easydict",
+    "pandas",
+    "jpeg4py",
+    "thop",
+    "lmdb",
+    "scipy",
+    "visdom",
+    "timm==0.9.16",
+    "tensorboard",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.extra-build-dependencies]
+visdom = ["setuptools<81"]

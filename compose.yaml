@@ -1,4 +1,15 @@
 services:
+  lightfc:
+    x-description: "LightFC の GPU 対応実行環境"
+    profiles: ["lightfc"]
+    build:
+      context: .
+      dockerfile: docker/lightfc/Dockerfile
+    init: true
+    gpus: all
+    volumes:
+      - ./data:/data:ro
+
   io-env:
     x-description: "動画またはカメラの映像を取得・表示し、Zenoh で配信するサービス"
     build:

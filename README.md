@@ -235,3 +235,24 @@ research-agent-skills:experimental-design を使って、追跡精度と処理�
 ## 記録と成果物
 
 報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
+
+## LightFC の GPU 実行環境
+
+Issue #64 の準備として、公式 [LightFC](https://github.com/LiYunfengLYF/LightFC) をイメージのビルド中に固定コミット `97dc3405ec8e8c5ad3d3ad95cae7f12e4f17b5b0` で取得します。公式リポジトリは MIT ライセンスです。CUDA 12.8 対応の PyTorch 2.7.1 イメージ（公式推奨の PyTorch 1.13 とは異なり、公式の学習済み重みによる検証は未実施）を使用します。NVIDIA GPU、対応ドライバー、Docker Engine の NVIDIA GPU 対応が必要です。
+
+```bash
+docker compose build lightfc
+docker compose run --rm lightfc python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())'
+docker compose up -d lightfc
+```
+
+現在のサービスは環境準備用で、起動後は待機します。自動起動する追跡処理、Zenoh 通信、モデルの学習済み重みは含まれません。LightFC-vit の重みは[公式リポジトリ](https://github.com/LiYunfengLYF/LightFC)から別途取得し、利用条件を確認してください。
+
+追跡サンプルでは `data/` に公式 LightFC-vit の重みと動画を配置し、コンテナ内のパスと先頭フレームの初期 BBOX（x、y、幅、高さ、ピクセル）を指定します。JSON Lines 形式でフレーム番号と BBOX を標準出力へ出します。
+
+```bash
+docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
+  --video /data/video.mp4 --checkpoint /data/lightfc-vit.pth.tar --bbox 100 100 80 80
+```
+
+上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。Zenoh によるフレーム受信と結果返却は今後の作業です。
