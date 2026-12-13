@@ -9,20 +9,26 @@ services:
       INPUT_SOURCE: ${INPUT_SOURCE:-video}
       VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
       CAMERA_ID: ${CAMERA_ID:-0}
+      BBOX_X: ${BBOX_X:-}
+      BBOX_Y: ${BBOX_Y:-}
+      BBOX_WIDTH: ${BBOX_WIDTH:-}
+      BBOX_HEIGHT: ${BBOX_HEIGHT:-}
       DISPLAY: ${DISPLAY:-:0}
       ZENOH_LISTEN: ${ZENOH_LISTEN:-tcp/0.0.0.0:7447}
+    ipc: shareable
     volumes:
       - ./data:/data:rw
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
 
   io-env-viewer:
-    x-description: "IO_ENV が Zenoh で配信した画像を受信・表示する確認用サービス"
+    x-description: "IO_ENV の Zenoh 画像配信を受信・表示して目視確認するデバッグ用サービス"
     build:
       context: .
       dockerfile: docker/io-env/Dockerfile
     init: true
     depends_on:
       - io-env
+    ipc: service:io-env
     environment:
       DISPLAY: ${DISPLAY:-:0}
       ZENOH_CONNECT: tcp/io-env:7447

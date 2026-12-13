@@ -7,12 +7,27 @@ import math
 import os
 import time
 from contextlib import ExitStack
-from enum import IntEnum, StrEnum
 
 import cv2
 
+from common.logging_config import configure_logging
 from io_env.annotated_publisher import AnnotatedFramePublisher, UnknownSourceTime
-from io_env.frame_store import LatestFrameStore
+from io_env.bbox import (
+    BoundingBox,
+    create_center_bbox,
+    parse_bbox_input,
+    validate_bbox_for_frame,
+)
+from common.cv_helper import open_video_capture, read_frames
+from io_env.enums.capture import (
+    CameraSetting,
+    DisplayKey,
+    EnvironmentVariable,
+    ExitCode,
+    FrameTiming,
+    InputSource,
+    WindowName,
+)
 from io_env.zenoh_publisher import (
     FrameIdentity,
     FramePublisherSettings,
@@ -22,60 +37,6 @@ from io_env.zenoh_publisher import (
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-class WindowName(StrEnum):
-    """IO_ENVで使用する表示ウィンドウ名。"""
-
-    IO_ENV = "IO_ENV"
-
-
-class FrameTiming(IntEnum):
-    """フレーム表示タイミングの固定値。"""
-
-    INVALID_FPS_THRESHOLD = 0
-    MINIMUM_DELAY_MS = 1
-    MILLISECONDS_PER_SECOND = 1000
-    FALLBACK_FPS = 30
-    FALLBACK_DELAY_MS = 33
-
-
-class CameraSetting(IntEnum):
-    """カメラ入力設定の境界値。"""
-
-    MINIMUM_ID = 0
-
-
-class DisplayKey(IntEnum):
-    """表示画面で受け付ける終了キー。"""
-
-    QUIT = ord("q")
-    CODE_MASK = 0xFF
-
-
-class ExitCode(IntEnum):
-    """IO_ENVのプロセス終了コード。"""
-
-    SUCCESS = 0
-    CAPTURE_ERROR = 1
-    INVALID_CONFIGURATION = 2
-
-
-class InputSource(StrEnum):
-    """IO_ENVが選択できる映像入力方式。"""
-
-    VIDEO = "video"
-    CAMERA = "camera"
-
-
-class EnvironmentVariable(StrEnum):
-    """IO_ENVが読み取る環境変数名。"""
-
-    INPUT_SOURCE = "INPUT_SOURCE"
-    VIDEO_PATH = "VIDEO_PATH"
-    CAMERA_ID = "CAMERA_ID"
-    ZENOH_LISTEN = "ZENOH_LISTEN"
-    ZENOH_CONNECT = "ZENOH_CONNECT"
 
 
 def get_frame_delay_ms(fps: float) -> int:
@@ -120,31 +81,32 @@ def get_remaining_frame_delay_ms(frame_delay_ms: int, elapsed_ms: float) -> int:
 def display_frames(
     capture: cv2.VideoCapture,
     frame_delay_ms: int,
-    frame_store: LatestFrameStore,
     frame_publisher: AnnotatedFramePublisher | None = None,
+    bbox_input: BoundingBox | None = None,
 ) -> None:
     """Captureからフレームを読み、ウィンドウに表示する。
 
     Args:
         capture: 開かれたOpenCVの動画Capture。
         frame_delay_ms: フレーム間の待機時間（ミリ秒）。
-        frame_store: 最新フレームを保持するストア。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
+        bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
 
     Returns:
         なし。
     """
-    while True:
-        frame_started_at = time.perf_counter()
-        has_frame, frame = capture.read()
-        if not has_frame:
-            return
+    fixed_bbox = bbox_input
+    for frame, frame_started_at in read_frames(capture):
+        frame_height_px, frame_width_px = frame.shape[:2]
+        if fixed_bbox is None:
+            fixed_bbox = create_center_bbox(frame_width_px, frame_height_px)
+        validate_bbox_for_frame(fixed_bbox, frame_width_px, frame_height_px)
 
-        frame_store.update(frame)
         if frame_publisher is not None:
             frame_publisher.submit(
                 frame,
                 source_time=UnknownSourceTime(kind="unknown"),
+                initial_bbox=fixed_bbox,
             )
         cv2.imshow(WindowName.IO_ENV, frame)
         elapsed_ms = (
@@ -159,15 +121,15 @@ def display_frames(
 
 def run_capture(
     input_source: str | int,
-    frame_store: LatestFrameStore,
     frame_publisher: AnnotatedFramePublisher | None = None,
+    bbox_input: BoundingBox | None = None,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
     Args:
         input_source: 動画ファイルのパス、またはOpenCVのカメラID。
-        frame_store: 取得フレームを保持し、他の処理と共有するストア。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
+        bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
 
     Returns:
         なし。
@@ -175,73 +137,18 @@ def run_capture(
     Raises:
         OSError: Captureを開けない場合。
     """
-    capture = cv2.VideoCapture(input_source)
     try:
-        if not capture.isOpened():
-            raise OSError(get_capture_error_message(input_source))
-
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        frame_delay_ms = get_frame_delay_ms(fps)
-        display_frames(capture, frame_delay_ms, frame_store, frame_publisher)
+        with open_video_capture(input_source, cv2.VideoCapture) as capture:
+            fps = capture.get(cv2.CAP_PROP_FPS)
+            frame_delay_ms = get_frame_delay_ms(fps)
+            display_frames(
+                capture,
+                frame_delay_ms,
+                frame_publisher,
+                bbox_input,
+            )
     finally:
-        capture.release()
         cv2.destroyAllWindows()
-
-
-def get_capture_error_message(input_source: str | int) -> str:
-    """入力元に応じてCaptureを開けない場合のメッセージを返す。
-
-    Args:
-        input_source: 動画ファイルのパス、またはOpenCVのカメラID。
-
-    Returns:
-        入力元を特定できる日本語のエラーメッセージ。
-    """
-    if isinstance(input_source, int):
-        return f"カメラを開けません (ID: {input_source})"
-    return f"動画を開けません: {input_source}"
-
-
-def run_video(
-    video_path: str,
-    frame_store: LatestFrameStore,
-    frame_publisher: AnnotatedFramePublisher | None = None,
-) -> None:
-    """動画ファイルを開き、FPSに合わせて表示する。
-
-    Args:
-        video_path: コンテナ内から参照する動画ファイルのパス。
-        frame_store: 取得フレームを保持し、他の処理と共有するストア。
-        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
-
-    Returns:
-        なし。
-
-    Raises:
-        OSError: 動画ファイルを開けない場合。
-    """
-    run_capture(video_path, frame_store, frame_publisher)
-
-
-def run_camera(
-    camera_id: int,
-    frame_store: LatestFrameStore,
-    frame_publisher: AnnotatedFramePublisher | None = None,
-) -> None:
-    """指定したOpenCVカメラIDを開き、映像を表示する。
-
-    Args:
-        camera_id: OpenCVが選択するカメラID。
-        frame_store: 取得フレームを保持し、他の処理と共有するストア。
-        frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
-
-    Returns:
-        なし。
-
-    Raises:
-        OSError: 指定したカメラを開けない場合。
-    """
-    run_capture(camera_id, frame_store, frame_publisher)
 
 
 def resolve_input_source(input_mode: str, video_path: str, camera_id_text: str) -> str | int:
@@ -288,11 +195,47 @@ def resolve_input_source(input_mode: str, video_path: str, camera_id_text: str) 
     return camera_id
 
 
-def main(frame_store: LatestFrameStore | None = None) -> int:
+def start_frame_publisher(
+    stack: ExitStack,
+    input_source: str | int,
+    listen_endpoint: str,
+    connect_endpoint: str,
+) -> AnnotatedFramePublisher | None:
+    """設定されていれば Publisher を開始し、終了処理を登録する。
+
+    Args:
+        stack: Publisher の終了処理を保持するスタック。
+        input_source: 動画パスまたはカメラ ID。
+        listen_endpoint: Zenoh の待受先。
+        connect_endpoint: Zenoh の接続先。
+
+    Returns:
+        開始した Publisher。未設定または開始失敗時は None。
+    """
+    if not listen_endpoint and not connect_endpoint:
+        return None
+
+    camera_id = str(input_source) if isinstance(input_source, int) else FrameIdentity.VIDEO
+    settings = FramePublisherSettings(
+        io_env_id=FrameIdentity.IO_ENV,
+        camera_id=camera_id,
+        connect_endpoint=connect_endpoint,
+        listen_endpoint=listen_endpoint,
+        overlay_profile=OverlayProfile.RAW_FRAME,
+    )
+    try:
+        zenoh_publisher = stack.enter_context(ZenohFramePublisher(settings))
+        return stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
+    except Exception:
+        LOGGER.exception("Zenoh Publisherを開始できないため、画像取得だけ続けます")
+        return None
+
+
+def main() -> int:
     """環境変数で選んだ動画またはカメラ入力でIO_ENVを実行する。
 
     Args:
-        frame_store: 呼び出し元と共有する最新フレームストア。省略時は内部で作成する。
+        なし。
 
     Returns:
         正常終了時は0、入力設定が不正な場合は2、入力を開けない場合は1。
@@ -306,41 +249,28 @@ def main(frame_store: LatestFrameStore | None = None) -> int:
                 str(CameraSetting.MINIMUM_ID),
             ),
         )
+        bbox_input = parse_bbox_input(
+            os.environ.get(EnvironmentVariable.BBOX_X, ""),
+            os.environ.get(EnvironmentVariable.BBOX_Y, ""),
+            os.environ.get(EnvironmentVariable.BBOX_WIDTH, ""),
+            os.environ.get(EnvironmentVariable.BBOX_HEIGHT, ""),
+        )
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION
 
-    if frame_store is None:
-        frame_store = LatestFrameStore()
-
     try:
         with ExitStack() as stack:
-            frame_publisher = None
-            listen_endpoint = os.environ.get(EnvironmentVariable.ZENOH_LISTEN, "")
-            connect_endpoint = os.environ.get(EnvironmentVariable.ZENOH_CONNECT, "")
-            if listen_endpoint or connect_endpoint:
-                try:
-                    zenoh_publisher = stack.enter_context(
-                        ZenohFramePublisher(
-                            FramePublisherSettings(
-                                io_env_id=FrameIdentity.IO_ENV,
-                                camera_id=(
-                                    str(input_source)
-                                    if isinstance(input_source, int)
-                                    else FrameIdentity.VIDEO
-                                ),
-                                connect_endpoint=connect_endpoint,
-                                listen_endpoint=listen_endpoint,
-                                overlay_profile=OverlayProfile.RAW_FRAME,
-                            )
-                        )
-                    )
-                    frame_publisher = stack.enter_context(
-                        AnnotatedFramePublisher(publisher=zenoh_publisher)
-                    )
-                except Exception:
-                    LOGGER.exception("Zenoh Publisherを開始できないため、画像取得だけ続けます")
-            run_capture(input_source, frame_store, frame_publisher)
+            frame_publisher = start_frame_publisher(
+                stack,
+                input_source,
+                os.environ.get(EnvironmentVariable.ZENOH_LISTEN, ""),
+                os.environ.get(EnvironmentVariable.ZENOH_CONNECT, ""),
+            )
+            run_capture(input_source, frame_publisher, bbox_input)
+    except ValueError as error:
+        LOGGER.error("%s", error)
+        return ExitCode.INVALID_CONFIGURATION
     except OSError as error:
         LOGGER.error("%s", error)
         return ExitCode.CAPTURE_ERROR
@@ -349,5 +279,5 @@ def main(frame_store: LatestFrameStore | None = None) -> int:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    configure_logging()
     raise SystemExit(main())

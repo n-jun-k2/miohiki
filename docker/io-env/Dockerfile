@@ -19,6 +19,7 @@ WORKDIR /app
 COPY src/io_env/pyproject.toml src/io_env/uv.lock ./io_env/
 RUN uv sync --project io_env --locked --no-install-project
 COPY src/io_env ./io_env
+COPY src/common ./common
 COPY pytest.ini ./pytest.ini
 
 CMD ["python", "-u", "-m", "io_env.main"]

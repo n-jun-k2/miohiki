@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import math
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
 from io_env import main as io_main
+
+
+class FakeFrame(bytearray):
+    """画像寸法を備えたテスト用フレーム。"""
+
+    shape = (8, 8, 3)
 
 
 class FakeCapture:
@@ -64,7 +70,7 @@ class FakeCapture:
         if self.read_index >= len(self.frames):
             return False, None
 
-        frame = bytearray(self.frames[self.read_index])
+        frame = FakeFrame(self.frames[self.read_index])
         self.read_index += 1
         return True, frame
 
@@ -187,7 +193,7 @@ cases = [
 
 
 @pytest.mark.parametrize("case,opened,frames,keys,error,display_count", cases, ids=[case[0] for case in cases])
-def test_run_video(
+def test_run_capture_video(
     case: str,
     opened: bool,
     frames: list[bytes],
@@ -221,20 +227,17 @@ def test_run_video(
     monkeypatch.setattr(io_main.time, "perf_counter", FakeClock(timestamps))
 
     if error is None:
-        frame_store = io_main.LatestFrameStore()
-        io_main.run_video("video.mp4", frame_store)
+        io_main.run_capture("video.mp4")
     else:
-        frame_store = io_main.LatestFrameStore()
         with pytest.raises(OSError, match=error):
-            io_main.run_video("video.mp4", frame_store)
+            io_main.run_capture("video.mp4")
 
     assert fake_cv2.input_sources == ["video.mp4"], case
     assert len(fake_cv2.displayed_frames) == display_count, case
     assert fake_cv2.wait_delays == [40] * display_count, case
     assert capture.released, case
     assert fake_cv2.windows_destroyed, case
-    expected_latest_frame = bytearray(frames[display_count - 1]) if display_count else None
-    assert frame_store.get_latest() == expected_latest_frame, case
+    assert fake_cv2.displayed_frames == frames[:display_count], case
 
 
 camera_cases = [
@@ -248,7 +251,7 @@ camera_cases = [
     camera_cases,
     ids=[case[0] for case in camera_cases],
 )
-def test_run_camera(
+def test_run_capture_camera(
     case: str,
     camera_id: int,
     opened: bool,
@@ -273,21 +276,18 @@ def test_run_camera(
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
     monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.1]))
-    frame_store = io_main.LatestFrameStore()
-
     if error is None:
-        io_main.run_camera(camera_id, frame_store)
+        io_main.run_capture(camera_id)
     else:
         with pytest.raises(OSError) as error_info:
-            io_main.run_camera(camera_id, frame_store)
+            io_main.run_capture(camera_id)
         assert str(error_info.value) == error, case
 
     assert fake_cv2.input_sources == [camera_id], case
     assert len(fake_cv2.displayed_frames) == display_count, case
     assert capture.released, case
     assert fake_cv2.windows_destroyed, case
-    expected_frame = bytearray(b"camera-frame") if display_count else None
-    assert frame_store.get_latest() == expected_frame, case
+    assert fake_cv2.displayed_frames == [b"camera-frame"] * display_count, case
 
 
 fps_cases = [
@@ -356,7 +356,7 @@ def test_display_frames_subtracts_processing_time(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
     monkeypatch.setattr(io_main.time, "perf_counter", FakeClock([0.0, 0.015, 0.2]))
 
-    io_main.display_frames(capture, frame_delay_ms=40, frame_store=io_main.LatestFrameStore())
+    io_main.display_frames(capture, frame_delay_ms=40)
 
     assert fake_cv2.wait_delays == [25]
     assert fake_cv2.displayed_frames == [b"frame-1"]
@@ -382,14 +382,43 @@ def test_display_frames_submits_capture_frame_to_publisher(
     io_main.display_frames(
         capture,
         frame_delay_ms=40,
-        frame_store=io_main.LatestFrameStore(),
         frame_publisher=publisher,  # type: ignore[arg-type]
     )
 
     publisher.submit.assert_called_once_with(
-        b"frame-1", source_time={"kind": "unknown"}
+        b"frame-1", source_time={"kind": "unknown"}, initial_bbox=(3, 3, 2, 2)
     )
     assert fake_cv2.displayed_frames == [b"frame-1"]
+
+
+def test_main_closes_publishers_after_capture(monkeypatch: pytest.MonkeyPatch) -> None:
+    """取得終了後に Publisher を生成と逆順で解放する。
+
+    Args:
+        monkeypatch: 環境変数と Publisher を置き換える fixture。
+
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv(io_main.EnvironmentVariable.VIDEO_PATH, "video.mp4")
+    monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_LISTEN, "tcp/0.0.0.0:7447")
+    monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_CONNECT, "")
+    zenoh_publisher = MagicMock()
+    frame_publisher = MagicMock()
+    events = Mock()
+    events.attach_mock(zenoh_publisher, "zenoh")
+    events.attach_mock(frame_publisher, "frame")
+    events.attach_mock(Mock(), "capture")
+    monkeypatch.setattr(io_main, "ZenohFramePublisher", Mock(return_value=zenoh_publisher))
+    monkeypatch.setattr(io_main, "AnnotatedFramePublisher", Mock(return_value=frame_publisher))
+    monkeypatch.setattr(io_main, "run_capture", events.capture)
+
+    assert io_main.main() == io_main.ExitCode.SUCCESS
+    assert events.mock_calls[-3:] == [
+        call.capture("video.mp4", frame_publisher.__enter__.return_value, None),
+        call.frame.__exit__(frame_publisher, None, None, None),
+        call.zenoh.__exit__(zenoh_publisher, None, None, None),
+    ]
 
 
 def test_main_keeps_capture_running_when_zenoh_startup_fails(
@@ -425,15 +454,14 @@ def test_main_keeps_capture_running_when_zenoh_startup_fails(
 
 
 main_cases = [
-    ("正常系：共有ストアへフレームを保存", "video.mp4", True, 0, True),
-    ("正常系：ストア未指定でも実行", "video.mp4", True, 0, False),
-    ("異常系：動画パス未指定", "", True, 2, True),
-    ("異常系：動画を開けない", "video.mp4", False, 1, True),
+    ("正常系：動画を表示", "video.mp4", True, 0),
+    ("異常系：動画パス未指定", "", True, 2),
+    ("異常系：動画を開けない", "video.mp4", False, 1),
 ]
 
 
 @pytest.mark.parametrize(
-    "case,video_path,opened,expected_exit_code,inject_frame_store",
+    "case,video_path,opened,expected_exit_code",
     main_cases,
     ids=[case[0] for case in main_cases],
 )
@@ -442,18 +470,16 @@ def test_main_exit_code(
     video_path: str,
     opened: bool,
     expected_exit_code: int,
-    inject_frame_store: bool,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """環境変数と共有ストア指定に応じたエントリーポイントを確認する。
+    """環境変数に応じたエントリーポイントの終了コードを確認する。
 
     Args:
         case: テストケース名。
         video_path: 環境変数に設定する動画パス。
         opened: Captureが開けるかどうか。
         expected_exit_code: 期待する終了コード。
-        inject_frame_store: 呼び出し側のストアを渡すかどうか。
         monkeypatch: 環境変数とOpenCV依存を置き換えるpytest fixture。
         caplog: エラー出力を確認するpytest fixture。
 
@@ -466,13 +492,7 @@ def test_main_exit_code(
     fake_cv2 = FakeOpenCv(capture=capture, keys=[ord("q")])
     monkeypatch.setattr(io_main, "cv2", fake_cv2)
 
-    if inject_frame_store:
-        frame_store = io_main.LatestFrameStore()
-        exit_code = io_main.main(frame_store)
-        expected_latest_frame = bytearray(b"frame-1") if expected_exit_code == 0 else None
-        assert frame_store.get_latest() == expected_latest_frame, case
-    else:
-        exit_code = io_main.main()
+    exit_code = io_main.main()
 
     assert exit_code == expected_exit_code, case
     if expected_exit_code == 1:

@@ -15,7 +15,6 @@ from io_env.annotated_publisher import (
     PublisherSetting,
     UnknownSourceTime,
 )
-from io_env.frame_store import LatestFrameStore
 
 
 class MemoryPublisher:
@@ -417,10 +416,10 @@ def test_publisher_factory_retries_after_backoff(case: str) -> None:
 
 @pytest.mark.parametrize(
     "case",
-    [pytest.param("Publisher初期化待ち中もcapture側のframe更新を続ける", id="Publisher初期化待ち中もcapture側のframe更新を続ける")],
+    [pytest.param("Publisher初期化待ち中もフレームを投入する", id="Publisher初期化待ち中もフレームを投入する")],
 )
-def test_capture_updates_continue_while_publisher_factory_blocks(case: str) -> None:
-    """Publisher初期化待ち中もcapture側のsubmitとstore更新を続ける。
+def test_submit_continues_while_publisher_factory_blocks(case: str) -> None:
+    """Publisher初期化待ち中もcapture側のsubmitを続ける。
 
     Args:
         case: テストケース名。
@@ -446,7 +445,6 @@ def test_capture_updates_continue_while_publisher_factory_blocks(case: str) -> N
         return publisher
 
     frame_publisher = AnnotatedFramePublisher(publisher_factory=create_publisher)
-    frame_store = LatestFrameStore()
     frames = [np.full((8, 8, 3), index, dtype=np.uint8) for index in range(4)]
     frame_publisher.start()
     try:
@@ -461,10 +459,7 @@ def test_capture_updates_continue_while_publisher_factory_blocks(case: str) -> N
             )
             for frame in frames[1:]
         ]
-        for frame in frames[1:]:
-            frame_store.update(frame)
         assert accepted_frames == [True, True, False], case
-        np.testing.assert_array_equal(frame_store.get_latest(), frames[-1])
     finally:
         factory_release.set()
         frame_publisher.close()

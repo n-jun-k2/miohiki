@@ -8,65 +8,24 @@ import threading
 import time
 from copy import deepcopy
 from dataclasses import dataclass
-from enum import IntEnum, StrEnum
 from typing import Callable, Literal, NotRequired, Protocol, TypeAlias, TypedDict
 
 import cv2
 import numpy as np
 
+from io_env.bbox import BoundingBox
+from io_env.enums.annotated_publisher import (
+    FrameEncoding,
+    FrameSequenceLimit,
+    ImageEncodingParameter,
+    PublisherSetting,
+    PublisherState,
+    RetryDelayLimit,
+    SourceTimeKind,
+)
+
 
 LOGGER = logging.getLogger(__name__)
-
-
-class PublisherSetting(IntEnum):
-    """Publisherの上限、符号化品質、再生成待ち時間。"""
-
-    QUEUE_CAPACITY = 2
-    JPEG_QUALITY = 85
-    MAXIMUM_QUEUE_CAPACITY = 2
-    MINIMUM_QUEUE_CAPACITY = 1
-    SHUTDOWN_TIMEOUT_SECONDS = 1
-    INITIAL_RETRY_DELAY_SECONDS = 1
-    MAXIMUM_RETRY_DELAY_SECONDS = 8
-
-
-class PublisherState(StrEnum):
-    """Publisherワーカーが扱うキュー指示。"""
-
-    STOP = "stop"
-
-
-class ImageEncodingParameter(IntEnum):
-    """OpenCV JPEG encoderに渡す固定パラメーター数。"""
-
-    QUALITY_ARGUMENT_COUNT = 2
-
-
-class FrameSequenceLimit(IntEnum):
-    """session内フレーム連番の最大値。"""
-
-    UINT64_MAX = (1 << 64) - 1
-
-
-class RetryDelayLimit(IntEnum):
-    """Publisher再生成待ち時間を増やす倍率。"""
-
-    MULTIPLIER = 2
-
-
-class FrameEncoding(StrEnum):
-    """Publisherが配信する画像符号化名。"""
-
-    JPEG = ".jpg"
-
-
-class SourceTimeKind(StrEnum):
-    """フレームmetadataが識別するsource timeのdomain。"""
-
-    CAPTURE_UTC = "capture_utc"
-    MEDIA_PTS = "media_pts"
-    DEVICE_CLOCK = "device_clock"
-    UNKNOWN = "unknown"
 
 
 class TimeBase(TypedDict):
@@ -149,6 +108,7 @@ class PublishedFrame:
     jpeg_payload: bytes
     width_px: int
     height_px: int
+    initial_bbox: BoundingBox | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +118,7 @@ class PendingFrame:
     frame_seq: int
     source_time: SourceTime
     image: np.ndarray
+    initial_bbox: BoundingBox | None
 
 
 class FramePublisher(Protocol):
@@ -364,12 +325,14 @@ class AnnotatedFramePublisher:
         frame: FrameImage,
         *,
         source_time: SourceTime,
+        initial_bbox: BoundingBox | None = None,
     ) -> bool:
         """IO_ENVフレームをcopyし、有界queueへ追加する。
 
         Args:
             frame: IO_ENVから取得した画像フレーム。
             source_time: Issue #18契約に従うdomain付きsource時刻。
+            initial_bbox: 同じフレームに対応する固定初期BBOX。
 
         Returns:
             キューへ追加した場合はTrue。入力不正・満杯時はFalse。送信成功や配達確認を意味しない。
@@ -378,14 +341,25 @@ class AnnotatedFramePublisher:
             if self._closed or not self._running:
                 raise RuntimeError("開始前または終了後のPublisherへは送信できません")
             with self._submit_lock:
-                return self._submit_ordered(frame, source_time=source_time)
+                return self._submit_ordered(
+                    frame,
+                    source_time=source_time,
+                    initial_bbox=initial_bbox,
+                )
 
-    def _submit_ordered(self, frame: FrameImage, *, source_time: SourceTime) -> bool:
+    def _submit_ordered(
+        self,
+        frame: FrameImage,
+        *,
+        source_time: SourceTime,
+        initial_bbox: BoundingBox | None,
+    ) -> bool:
         """複数producerのsubmitを連番順にcopyしてキューへ追加する。
 
         Args:
             frame: copyするIO_ENVフレーム。
             source_time: Issue #18契約に従うdomain付きsource時刻。
+            initial_bbox: フレームに対応付ける固定初期BBOX。
 
         Returns:
             キューへ追加した場合はTrue。
@@ -411,6 +385,7 @@ class AnnotatedFramePublisher:
             frame_seq=frame_seq,
             source_time=copied_source_time,
             image=image_copy,
+            initial_bbox=initial_bbox,
         )
         try:
             self._queue.put_nowait(frame_record)
@@ -551,6 +526,7 @@ class AnnotatedFramePublisher:
                 jpeg_payload=jpeg.tobytes(),
                 width_px=int(pending_frame.image.shape[1]),
                 height_px=int(pending_frame.image.shape[0]),
+                initial_bbox=pending_frame.initial_bbox,
             )
         except Exception:
             self._increment_encoding_failures()

@@ -42,6 +42,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "eclipse-zenoh" },
+    { name = "numpy" },
     { name = "opencv-python" },
 ]
 
@@ -53,6 +54,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "eclipse-zenoh", specifier = "==1.10.2" },
+    { name = "numpy", specifier = ">=2,<3" },
     { name = "opencv-python", specifier = ">=4.10,<5" },
 ]
 
