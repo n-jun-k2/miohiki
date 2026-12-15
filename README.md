@@ -45,6 +45,28 @@ Docker Engine、Docker Compose、およびホスト側で接続可能なX Server
 
 WSL2ではWSLgが提供するX11を使います。ComposeはWSLの `/tmp/.X11-unix` をコンテナにマウントし、`DISPLAY` の既定値を `:0` にします。WSLgが有効な通常のUbuntuではWindows側へX Serverを追加インストールする必要はありません。別のX Serverを使う場合は、コンテナから到達できる表示先を `DISPLAY` に設定してください。
 
+### SSH接続元のブラウザで表示する
+
+noVNCを使うと、SSH接続先に物理ディスプレイやX Serverを用意せず、接続元のブラウザでIO_ENVのウィンドウを操作できます。SSH接続先のリポジトリで次を実行します。動画ファイルはDocker Engine側の `data/` に置きます。
+
+```bash
+VIDEO_PATH=/data/videos/sample.mp4 docker compose -f compose.yaml -f compose.novnc.yaml up --build io-env novnc
+```
+
+別の端末からSSHトンネルを開き、接続元のブラウザで `http://127.0.0.1:6080/vnc.html` にアクセスして Connect を押します。`<SSH接続先>` は普段の接続先に置き換えてください。映像ウィンドウをクリックしてから `q` を押すとIO_ENVを終了できます。
+
+```bash
+ssh -L 6080:127.0.0.1:6080 <SSH接続先>
+```
+
+noVNCは既定で接続先の `127.0.0.1:6080` にのみ公開されます。画面操作にパスワードは設定していないため、SSHトンネルを利用し、ポートを外部公開しないでください。コンテナ間のX11接続にも認証はありません。同じComposeネットワークを信頼できる環境で利用してください。ポートを変更する場合は、起動時に `NOVNC_PORT` を指定し、SSHトンネルの接続先ポートも変更します。停止時は `docker compose -f compose.yaml -f compose.novnc.yaml down` を実行します。
+
+カメラを使う場合は、Docker Engine側で `/dev/videoN` を利用できるようにした上で、カメラ用設定も追加します。SSH接続元のカメラは自動的には転送されません。
+
+```bash
+INPUT_SOURCE=camera CAMERA_ID=0 docker compose -f compose.yaml -f compose.usb-camera.yaml -f compose.novnc.yaml up --build io-env novnc
+```
+
 動画を再生するにはリポジトリのルートで実行します。動画のFPSに合わせてフレームを表示し、動画末尾で正常終了します。ウィンドウで `q` を押すと再生を終了します。動画を開けない場合はエラーを出して終了コード1、`VIDEO_PATH` が空の場合は終了コード2で終了します。
 
 初期BBOXは、最初に取得したフレームの中央に幅・高さ各25%で置き、動画の間は同じピクセル座標で固定します。必要なら `BBOX_X`、`BBOX_Y`、`BBOX_WIDTH`、`BBOX_HEIGHT` をすべて整数ピクセルで指定できます。4項目を一部だけ指定した場合や、フレーム外にはみ出す場合は設定エラーになります。
