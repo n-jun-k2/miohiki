@@ -9,6 +9,7 @@ services:
     gpus: all
     volumes:
       - ./data:/data:ro
+      - ./data/output:/output
 
   io-env:
     x-description: "動画またはカメラの映像を取得・表示し、Zenoh で配信するサービス"

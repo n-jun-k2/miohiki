@@ -246,13 +246,13 @@ docker compose run --rm lightfc python -c 'import torch; print(torch.__version__
 docker compose up -d lightfc
 ```
 
-現在のサービスは環境準備用で、起動後は待機します。自動起動する追跡処理、Zenoh 通信、モデルの学習済み重みは含まれません。LightFC-vit の重みは[公式リポジトリ](https://github.com/LiYunfengLYF/LightFC)から別途取得し、利用条件を確認してください。
+現在のサービスは環境準備用で、起動後は待機します。自動起動する追跡処理と Zenoh 通信は含まれません。ビルド時に `docker/lightfc/download_checkpoints.sh` で LightFC と LightFC-vit の学習済み重みを取得して `/opt/LightFC/checkpoints` に展開します。ビルドにはネットワーク接続が必要です。[公式リポジトリ](https://github.com/LiYunfengLYF/LightFC)で利用条件を確認してください。
 
-追跡サンプルでは `data/` に公式 LightFC-vit の重みと動画を配置し、コンテナ内のパスと先頭フレームの初期 BBOX（x、y、幅、高さ、ピクセル）を指定します。JSON Lines 形式でフレーム番号と BBOX を標準出力へ出します。
+追跡サンプルでは `data/` に動画を配置し、動画と展開された公式 LightFC-vit の重みのコンテナ内パス、先頭フレームの初期 BBOX（x、y、幅、高さ、ピクセル）、出力動画を指定します。JSON Lines 形式でフレーム番号と BBOX を標準出力へ出し、BBOX を描画した MP4 を保存します。`/output` は `data/output/` に対応します。既存の出力ファイルは上書きしません。
 
 ```bash
 docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
-  --video /data/video.mp4 --checkpoint /data/lightfc-vit.pth.tar --bbox 100 100 80 80
+  --video /data/video.mp4 --checkpoint /opt/LightFC/checkpoints/output/checkpoints/train/lightfc/baseline_v1_release_backbone_tinyvit/lightfc_ep0400.pth.tar --bbox 100 100 80 80 --output /output/tracked.mp4
 ```
 
 上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。Zenoh によるフレーム受信と結果返却は今後の作業です。

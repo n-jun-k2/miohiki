@@ -19,5 +19,9 @@ RUN uv export --project /app/track_env/lightfc --locked --no-hashes --no-emit-pr
 
 WORKDIR /opt/LightFC
 ENV PYTHONPATH=/opt/LightFC
+RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/lightfc/download_checkpoints.sh /tmp/download_checkpoints.sh
+RUN bash /tmp/download_checkpoints.sh /opt/LightFC/checkpoints
 COPY src/track_env/lightfc/sample.py /app/track_env/lightfc/sample.py
 CMD ["sleep", "infinity"]
