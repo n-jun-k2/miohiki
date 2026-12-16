@@ -7,6 +7,9 @@ services:
       dockerfile: docker/lightfc/Dockerfile
     init: true
     gpus: all
+    ipc: service:io-env
+    environment:
+      ZENOH_CONNECT: ${ZENOH_CONNECT:-tcp/io-env:7447}
     volumes:
       - ./data:/data:ro
       - ./data/output:/output

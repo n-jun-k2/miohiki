@@ -24,4 +24,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip \
 COPY docker/lightfc/download_checkpoints.sh /tmp/download_checkpoints.sh
 RUN bash /tmp/download_checkpoints.sh /opt/LightFC/checkpoints
 COPY src/track_env/lightfc/sample.py /app/track_env/lightfc/sample.py
+COPY src/track_env/lightfc/receiver.py /app/track_env/lightfc/receiver.py
 CMD ["sleep", "infinity"]
