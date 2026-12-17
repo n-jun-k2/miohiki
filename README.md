@@ -257,11 +257,11 @@ docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
 
 上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。Zenoh による追跡結果の返却は今後の作業です。
 
-IO_ENV が配信する JPEG と同じ Sample の初期 BBOX を LightFC 側で受信するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
+IO_ENV が配信する JPEG と同じ Sample の初期 BBOX で LightFC を初期化し、後続フレームを追跡するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
 
 ```bash
 VIDEO_PATH=/data/video.mp4 docker compose up -d io-env
 docker compose run --rm --no-deps lightfc python -u /app/track_env/lightfc/receiver.py --count 3
 ```
 
-受信情報はフレームの Zenoh キー、`frame_seq`、初期 BBOX と寸法を JSON Lines 形式で表示します。`--count` を省略すると Ctrl+C まで待ち受けます。`ZENOH_CONNECT` または `--endpoint` で接続先を、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外は破棄します。購読前のフレームは受信できません。これは受信までの検証用で、追跡の初期化や追跡結果の返却はまだ行いません。SHM を有効にしていますが、実際の SHM 転送は未確認です。
+受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。追跡結果の Zenoh 返却と SHM の実利用は未確認です。

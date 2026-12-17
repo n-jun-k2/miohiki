@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/track_env/lightfc"))
-from receiver import decode_sample
+from receiver import FrameTracker, ReceivedFrame, decode_sample
 
 
 cases = [
@@ -48,3 +48,67 @@ def test_sampleの検証(case: str, changes: dict, valid: bool) -> None:
     else:
         with pytest.raises(ValueError):
             decode_sample(key, jpeg.tobytes(), json.dumps(metadata).encode())
+
+
+class FakeTracker:
+    """初期化と推論に渡された値を記録する追跡器。"""
+
+    def __init__(self) -> None:
+        """呼び出し記録を準備する。
+
+        Args:
+            なし。
+        Returns:
+            なし。
+        """
+        self.calls = []
+
+    def initialize(self, image: np.ndarray, info: dict) -> None:
+        """初期化引数を記録する。
+
+        Args:
+            image: RGB 画像。
+            info: 初期 BBOX。
+        Returns:
+            なし。
+        """
+        self.calls.append(("initialize", image.copy(), info))
+
+    def track(self, image: np.ndarray) -> dict:
+        """追跡引数を記録して結果を返す。
+
+        Args:
+            image: RGB 画像。
+        Returns:
+            推定 BBOX。
+        """
+        self.calls.append(("track", image.copy()))
+        return {"target_bbox": [2, 3, 4, 5]}
+
+
+tracking_cases = [("初期化後の追跡と重複拒否", "stream", 8)]
+
+
+@pytest.mark.parametrize("case,key,seq", tracking_cases, ids=[case[0] for case in tracking_cases])
+def test_受信画像から追跡(case: str, key: str, seq: int) -> None:
+    """初期化・RGB 変換・対応付け・古いデータの拒否を確認する。
+
+    Args:
+        case: ケース名。
+        key: 配信元のキー。
+        seq: 初期フレーム番号。
+    Returns:
+        なし。
+    """
+    tracker = FakeTracker()
+    processor = FrameTracker(tracker)
+    image = np.full((8, 10, 3), [1, 2, 3], dtype=np.uint8)
+    first = ReceivedFrame(image, (1, 2, 3, 4), key, seq)
+    assert processor.process(first) == {"key": key, "frame_seq": seq, "event": "initialized", "bbox": [1, 2, 3, 4]}, case
+    assert tracker.calls[0][1][0, 0].tolist() == [3, 2, 1], case
+    assert tracker.calls[0][2] == {"init_bbox": [1, 2, 3, 4]}, case
+    assert processor.process(first) is None, case
+    assert processor.process(ReceivedFrame(image, first.bbox, "other", seq + 1)) is None, case
+    result = processor.process(ReceivedFrame(image, first.bbox, key, seq + 1))
+    assert result == {"key": key, "frame_seq": seq + 1, "event": "tracked", "bbox": [2, 3, 4, 5]}, case
+    assert [call[0] for call in tracker.calls] == ["initialize", "track"], case

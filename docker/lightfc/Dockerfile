@@ -25,4 +25,5 @@ COPY docker/lightfc/download_checkpoints.sh /tmp/download_checkpoints.sh
 RUN bash /tmp/download_checkpoints.sh /opt/LightFC/checkpoints
 COPY src/track_env/lightfc/sample.py /app/track_env/lightfc/sample.py
 COPY src/track_env/lightfc/receiver.py /app/track_env/lightfc/receiver.py
+COPY src/track_env/lightfc/model.py /app/track_env/lightfc/model.py
 CMD ["sleep", "infinity"]

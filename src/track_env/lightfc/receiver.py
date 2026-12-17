@@ -8,6 +8,7 @@ import os
 import sys
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
+from typing import Protocol
 
 import cv2
 import numpy as np
@@ -19,6 +20,7 @@ class WireFormat(StrEnum):
 
     PREFIX = "miohiki/io-env/annotated-frames/v1"
     RAW = "raw"
+    CHECKPOINT = "/opt/LightFC/checkpoints/output/checkpoints/train/lightfc/baseline_v1_release_backbone_tinyvit/lightfc_ep0400.pth.tar"
 
 
 class WireLimit(IntEnum):
@@ -36,6 +38,71 @@ class ReceivedFrame:
     bbox: tuple[int, int, int, int]
     stream_key: str
     frame_seq: int
+
+
+class Tracker(Protocol):
+    """受信フレームの初期化と追跡に必要な操作。"""
+
+    def initialize(self, image: np.ndarray, info: dict) -> object:
+        """初期フレームと座標を渡す。
+
+        Args:
+            image: RGB 画像。
+            info: 初期 BBOX を含む情報。
+        Returns:
+            追跡器の初期化結果。
+        """
+        ...
+
+    def track(self, image: np.ndarray) -> dict:
+        """フレームを追跡する。
+
+        Args:
+            image: RGB 画像。
+        Returns:
+            target_bbox を含む追跡結果。
+        """
+        ...
+
+
+class FrameTracker:
+    """一つの配信ストリームを順序を保って追跡する。"""
+
+    def __init__(self, tracker: Tracker) -> None:
+        """追跡器を保持する。
+
+        Args:
+            tracker: 初期化前の追跡器。
+        Returns:
+            なし。
+        """
+        self.tracker = tracker
+        self.stream_key: str | None = None
+        self.last_seq: int | None = None
+
+    def process(self, frame: ReceivedFrame) -> dict | None:
+        """最初の受信フレームで初期化し、後続フレームを追跡する。
+
+        Args:
+            frame: 同一 Sample から復号したフレームと BBOX。
+        Returns:
+            対応するキー・番号・BBOX、または別ストリームや重複時は None。
+        """
+        if self.stream_key is not None and frame.stream_key != self.stream_key:
+            return None
+        if self.last_seq is not None and frame.frame_seq <= self.last_seq:
+            return None
+        image = cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
+        if self.stream_key is None:
+            self.tracker.initialize(image, {"init_bbox": list(frame.bbox)})
+            bbox = list(frame.bbox)
+            event = "initialized"
+        else:
+            bbox = self.tracker.track(image)["target_bbox"]
+            event = "tracked"
+        self.stream_key = frame.stream_key
+        self.last_seq = frame.frame_seq
+        return {"key": frame.stream_key, "frame_seq": frame.frame_seq, "event": event, "bbox": bbox}
 
 
 def decode_sample(key: str, payload: bytes, attachment: bytes | None) -> ReceivedFrame:
@@ -102,6 +169,7 @@ def main() -> int:
     parser.add_argument("--endpoint", default=os.environ.get("ZENOH_CONNECT", "tcp/io-env:7447"))
     parser.add_argument("--key", default=f"{WireFormat.PREFIX}/**")
     parser.add_argument("--count", type=int, default=None, help="受信後に終了する件数。省略時は継続")
+    parser.add_argument("--checkpoint", default=WireFormat.CHECKPOINT, help="公式 LightFC-vit の重み")
     args = parser.parse_args()
     if not args.endpoint or (args.count is not None and args.count <= 0):
         parser.error("endpoint は必須、count は正の整数です")
@@ -112,8 +180,10 @@ def main() -> int:
     config.insert_json5("transport/shared_memory/enabled", "true")
     config.insert_json5("transport/shared_memory/transport_optimization/enabled", "true")
     config.insert_json5("connect/endpoints", json.dumps([args.endpoint]))
+    from model import create_tracker
+
+    frame_tracker = FrameTracker(create_tracker(args.checkpoint))
     count = 0
-    stream_key = None
     with zenoh.open(config) as session:
         with session.declare_subscriber(args.key) as subscriber:
             print("Zenoh subscriber ready", file=sys.stderr, flush=True)
@@ -126,13 +196,12 @@ def main() -> int:
                     except ValueError as error:
                         print(f"不正な Sample を破棄しました: {error}", file=sys.stderr, flush=True)
                         continue
-                    if stream_key is None:
-                        stream_key = frame.stream_key
-                    if frame.stream_key != stream_key:
-                        print("別のストリームを破棄しました", file=sys.stderr, flush=True)
+                    result = frame_tracker.process(frame)
+                    if result is None:
+                        print("別ストリームまたは古いフレームを破棄しました", file=sys.stderr, flush=True)
                         continue
                     count += 1
-                    print(json.dumps({"key": frame.stream_key, "frame_seq": frame.frame_seq, "initial_bbox": frame.bbox, "width_px": frame.image.shape[1], "height_px": frame.image.shape[0]}), flush=True)
+                    print(json.dumps(result), flush=True)
             except KeyboardInterrupt:
                 pass
     return 0
