@@ -261,7 +261,7 @@ IO_ENV が配信する JPEG と同じ Sample の初期 BBOX で LightFC を初�
 
 ```bash
 VIDEO_PATH=/data/video.mp4 docker compose up -d io-env
-docker compose run --rm --no-deps lightfc python -u /app/track_env/lightfc/receiver.py --count 3
+docker compose run --rm --no-deps lightfc python -u -m track_env.lightfc --count 3
 ```
 
 受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。追跡結果の Zenoh 返却と SHM の実利用は未確認です。
