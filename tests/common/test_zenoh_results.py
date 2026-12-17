@@ -9,14 +9,14 @@ import pytest
 import zenoh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from common.zenoh_results import ResultFormat, ResultPublisher
+from common.zenoh_results import ResultFormat, ResultPublisher, ResultSetting, decode_result
 
 
 cases = [("フレーム対応を保持してSHMから配信",)]
 
 
 @pytest.mark.parametrize("case", cases, ids=[case[0] for case in cases])
-def test_追跡結果を配信(case: str) -> None:
+def test_publish_tracking_result(case: str) -> None:
     """実際の SHM と Zenoh セッションで結果を購読できる。
 
     Args:
@@ -46,7 +46,7 @@ invalid_cases = [("不正なキーを拒否", "other/stream"), ("不正なフレ
 
 
 @pytest.mark.parametrize("case,key", invalid_cases, ids=[case[0] for case in invalid_cases])
-def test_不正なフレームキー(case: str, key: str) -> None:
+def test_reject_invalid_frame_key(case: str, key: str) -> None:
     """不正な入力元キーには結果を配信しない。
 
     Args:
@@ -59,3 +59,52 @@ def test_不正なフレームキー(case: str, key: str) -> None:
         publisher = ResultPublisher(session)
         with pytest.raises(ValueError, match="フレームキー"):
             publisher.publish({"key": key})
+
+
+def test_keep_only_latest_tracking_result() -> None:
+    """結果の受信キューが未処理の古い結果を上書きする。
+
+    Args:
+        なし。
+    Returns:
+        なし。
+    """
+    config = zenoh.Config()
+    config.insert_json5("scouting/multicast/enabled", "false")
+    with zenoh.open(config) as session:
+        with session.declare_subscriber(
+            f"{ResultFormat.PREFIX}/**", zenoh.handlers.RingChannel(ResultSetting.SUBSCRIBER_QUEUE_CAPACITY)
+        ) as subscriber:
+            publisher = ResultPublisher(session)
+            for seq in range(3):
+                publisher.publish({"key": "miohiki/io-env/annotated-frames/v1/io-env/video/session", "frame_seq": seq, "event": "tracked", "bbox": [1, 2, 3, 4]})
+            sample = subscriber.recv()
+            assert json.loads(sample.payload.to_bytes())["frame_seq"] == 2
+            assert subscriber.try_recv() is None
+
+
+decode_cases = [
+    ("フレーム番号の真偽値を拒否", {"frame_seq": True}),
+    ("負の幅を拒否", {"bbox": [1, 2, -3, 4]}),
+    ("無限座標を拒否", {"bbox": [1, 2, float("inf"), 4]}),
+    ("不正なイベントを拒否", {"event": "other"}),
+    ("異なる元フレームキーを拒否", {"key": "other"}),
+]
+
+
+@pytest.mark.parametrize("case,changes", decode_cases, ids=[case[0] for case in decode_cases])
+def test_reject_invalid_result(case: str, changes: dict) -> None:
+    """不正な追跡結果が描画側へ渡らないことを確認する。
+
+    Args:
+        case: ケース名。
+        changes: 基準となる結果への変更点。
+    Returns:
+        なし。
+    """
+    frame_key = "miohiki/io-env/annotated-frames/v1/io-env/video/session"
+    result_key = f"{ResultFormat.PREFIX}/io-env/video/session"
+    result = {"key": frame_key, "frame_seq": 3, "event": "tracked", "bbox": [1, 2, 3, 4]}
+    result.update(changes)
+    with pytest.raises(ValueError):
+        decode_result(result_key, json.dumps(result).encode(), frame_key)

@@ -1,18 +1,21 @@
 """LightFC の追跡結果を Zenoh SHM バッファから配信する。"""
 
 import json
+import math
+from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from typing import Protocol
 
 import zenoh
 
-from common.zenoh_enums import AnnotatedFrameKey
+from common.zenoh_enums import AnnotatedFrameKey, ZenohSetting
 
 
 class ResultSetting(IntEnum):
-    """SHM プールのサイズ。"""
+    """SHM プールと結果購読キューの設定。"""
 
     SHM_POOL_BYTES = 1024 * 1024
+    SUBSCRIBER_QUEUE_CAPACITY = 1
 
 
 class ResultFormat(StrEnum):
@@ -20,6 +23,58 @@ class ResultFormat(StrEnum):
 
     PREFIX = "miohiki/track-env/results/v1/lightfc"
     JSON = "application/json"
+
+
+@dataclass(frozen=True)
+class TrackingResult:
+    """一つの入力フレームに対応する追跡結果。"""
+
+    frame_key: str
+    frame_seq: int
+    bbox: tuple[float, float, float, float]
+
+
+def decode_result(result_key: str, payload: bytes, frame_key: str) -> TrackingResult:
+    """追跡結果と入力ストリームの対応・数値を検証する。
+
+    Args:
+        result_key: 追跡結果の Zenoh キー。
+        payload: JSON 形式の追跡結果。
+        frame_key: 現在の入力ストリームキー。
+    Returns:
+        検証済みのフレーム番号と BBOX。
+    Raises:
+        ValueError: 入力が不正または別ストリームの場合。
+    """
+    parts = frame_key.split("/")
+    if len(parts) != 7 or "/".join(parts[:4]) != AnnotatedFrameKey.PREFIX:
+        raise ValueError("入力フレームキーが不正です")
+    if result_key != f"{ResultFormat.PREFIX}/{'/'.join(parts[4:])}":
+        raise ValueError("追跡結果のキーが一致しません")
+    try:
+        result = json.loads(payload)
+    except (ValueError, UnicodeDecodeError) as error:
+        raise ValueError("追跡結果が JSON ではありません") from error
+    if not isinstance(result, dict) or result.get("key") != frame_key:
+        raise ValueError("追跡結果の元フレームキーが一致しません")
+    seq = result.get("frame_seq")
+    if type(seq) is not int or not 0 <= seq <= ZenohSetting.UINT64_MAX:
+        raise ValueError("追跡結果のフレーム番号が不正です")
+    bbox = result.get("bbox")
+    if not isinstance(bbox, list) or len(bbox) != 4:
+        raise ValueError("追跡結果の BBOX が不正です")
+    try:
+        valid_numbers = all(type(value) in (int, float) and math.isfinite(value) for value in bbox)
+    except OverflowError:
+        valid_numbers = False
+    if not valid_numbers:
+        raise ValueError("追跡結果の BBOX は有限の数値で指定してください")
+    x, y, width, height = bbox
+    if x < 0 or y < 0 or width <= 0 or height <= 0:
+        raise ValueError("追跡結果の BBOX が不正です")
+    if result.get("event") not in ("initialized", "tracked"):
+        raise ValueError("追跡結果の event が不正です")
+    return TrackingResult(frame_key, seq, (x, y, width, height))
 
 
 class Session(Protocol):

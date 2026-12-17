@@ -267,6 +267,8 @@ docker compose run --rm --no-deps lightfc python -u -m track_env.lightfc --count
 
 受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。
 
+IO_ENV は自分の Zenoh セッションで追跡結果を購読し、最新の BBOX を取得中の最新フレームに描画します。受信キューは最新 1 件を保持し、中間の更新は破棄します。画像と結果のフレーム番号の同期や結果待ちは行わないため、追跡が遅れた場合は異なる時点の BBOX が描画されます。新しい結果が届かない間は最後の BBOX を表示し続け、別ストリームや不正な結果、古いフレーム番号は無視します。結果をまだ受信していない場合は元画像を表示します。
+
 追跡結果は Zenoh SHM バッファに JSON を格納し、`miohiki/track-env/results/v1/lightfc/{io_env_id}/{camera_id}/{publisher_session_id}` に配信します。`key` は元画像のキー、`frame_seq` はそのフレーム番号、`bbox` は `[x, y, 幅, 高さ]`、`event` は初期化または追跡を表します。Zenoh の配信は永続保存や配達保証ではなく、購読開始前の結果は取得できません。SHM が不足した場合は配信エラーで終了します。
 
-同一ホストの直接接続した別コンテナで、受信した追跡結果の `sample.payload.as_shm()` が `None` でないことを確認しました。別ホストへの転送と、IO_ENV 自身の結果購読・表示は未検証です。Zenoh peer を第三者が中継する構成では検証用購読者に結果が届かず、経路は未確定です。LightFC に直接接続する検証では `LIGHTFC_ZENOH_LISTEN=tcp/0.0.0.0:7448` を設定し、接続元から `tcp/lightfc:7448` を使います。
+同一ホストの直接接続した別コンテナで、受信した追跡結果の `sample.payload.as_shm()` が `None` でないことを確認しました。別ホストへの転送は未検証です。IO_ENV 自身の購読・描画は同一ホストで実動画を用いて確認しました。Zenoh peer を第三者が中継する構成では検証用購読者に結果が届かず、経路は未確定です。LightFC に直接接続する検証では `LIGHTFC_ZENOH_LISTEN=tcp/0.0.0.0:7448` を設定し、接続元から `tcp/lightfc:7448` を使います。

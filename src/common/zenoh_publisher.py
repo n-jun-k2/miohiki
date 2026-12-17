@@ -121,6 +121,17 @@ class ZenohSession(Protocol):
         """
         ...
 
+    def declare_subscriber(self, key_expr: str, handler: object = None) -> object:
+        """指定キーの購読を開始する。
+
+        Args:
+            key_expr: 購読するキー式。
+            handler: 受信キューの設定。
+        Returns:
+            宣言した購読者。
+        """
+        ...
+
 
 @dataclass(frozen=True)
 class FramePublisherSettings:
@@ -476,6 +487,21 @@ class ZenohFramePublisher:
             key expression。
         """
         return self._key
+
+    def declare_result_subscriber(self) -> object:
+        """フレーム配信と同じセッションで追跡結果を購読する。
+
+        Args:
+            なし。
+        Returns:
+            追跡結果の購読者。
+        """
+        from common.zenoh_results import ResultFormat, ResultSetting
+
+        result_key = f"{ResultFormat.PREFIX}/{'/'.join(self._key.split('/')[4:])}"
+        return self._session.declare_subscriber(
+            result_key, zenoh.handlers.RingChannel(ResultSetting.SUBSCRIBER_QUEUE_CAPACITY)
+        )
 
     @property
     def session_id(self) -> str:

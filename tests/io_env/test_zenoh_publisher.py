@@ -174,6 +174,26 @@ settings = FramePublisherSettings(io_env_id="io-a", camera_id="cam-1")
 session_id = "123e4567-e89b-42d3-a456-426614174000"
 event_time = datetime(2026, 12, 9, 1, 2, 3, 456000, tzinfo=timezone.utc)
 
+
+def test_subscribe_only_latest_result_for_same_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    """自分の配信元に対応する結果キーを購読する。
+
+    Args:
+        monkeypatch: Zenoh セッションの差し替え。
+    Returns:
+        なし。
+    """
+    session = Mock()
+    monkeypatch.setattr("common.zenoh_publisher.zenoh.open", lambda config: session)
+    publisher = ZenohFramePublisher(settings, session_id_factory=lambda: session_id)
+    try:
+        publisher.declare_result_subscriber()
+        key, handler = session.declare_subscriber.call_args.args
+        assert key == f"miohiki/track-env/results/v1/lightfc/io-a/cam-1/{session_id}"
+        assert type(handler).__name__ == "RingChannel"
+    finally:
+        publisher.close()
+
 bbox_delivery_cases = [
     ("中央の既定BBOX", ("", "", "", ""), {"x_px": 6, "y_px": 3, "width_px": 4, "height_px": 2}),
     ("環境変数で指定したBBOX", ("1", "2", "4", "3"), {"x_px": 1, "y_px": 2, "width_px": 4, "height_px": 3}),

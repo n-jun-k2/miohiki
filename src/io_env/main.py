@@ -34,6 +34,7 @@ from common.zenoh_publisher import (
     OverlayProfile,
     ZenohFramePublisher,
 )
+from io_env.tracking_display import TrackingDisplay
 
 
 LOGGER = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ def display_frames(
     frame_delay_ms: int,
     frame_publisher: AnnotatedFramePublisher | None = None,
     bbox_input: BoundingBox | None = None,
+    tracking_display: TrackingDisplay | None = None,
 ) -> None:
     """Captureからフレームを読み、ウィンドウに表示する。
 
@@ -91,6 +93,7 @@ def display_frames(
         frame_delay_ms: フレーム間の待機時間（ミリ秒）。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
         bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
+        tracking_display: 最新の追跡結果を表示する描画器。
 
     Returns:
         なし。
@@ -108,7 +111,8 @@ def display_frames(
                 source_time=UnknownSourceTime(kind="unknown"),
                 initial_bbox=fixed_bbox,
             )
-        cv2.imshow(WindowName.IO_ENV, frame)
+        display_frame = tracking_display.update(frame) if tracking_display is not None else frame
+        cv2.imshow(WindowName.IO_ENV, display_frame)
         elapsed_ms = (
             (time.perf_counter() - frame_started_at)
             * FrameTiming.MILLISECONDS_PER_SECOND
@@ -123,6 +127,7 @@ def run_capture(
     input_source: str | int,
     frame_publisher: AnnotatedFramePublisher | None = None,
     bbox_input: BoundingBox | None = None,
+    tracking_display: TrackingDisplay | None = None,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
@@ -130,6 +135,7 @@ def run_capture(
         input_source: 動画ファイルのパス、またはOpenCVのカメラID。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
         bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
+        tracking_display: 指定時は追跡結果を表示する。
 
     Returns:
         なし。
@@ -146,6 +152,7 @@ def run_capture(
                 frame_delay_ms,
                 frame_publisher,
                 bbox_input,
+                tracking_display,
             )
     finally:
         cv2.destroyAllWindows()
@@ -200,7 +207,7 @@ def start_frame_publisher(
     input_source: str | int,
     listen_endpoint: str,
     connect_endpoint: str,
-) -> AnnotatedFramePublisher | None:
+) -> tuple[AnnotatedFramePublisher | None, TrackingDisplay | None]:
     """設定されていれば Publisher を開始し、終了処理を登録する。
 
     Args:
@@ -210,10 +217,10 @@ def start_frame_publisher(
         connect_endpoint: Zenoh の接続先。
 
     Returns:
-        開始した Publisher。未設定または開始失敗時は None。
+        開始した Publisher と追跡表示器。未設定または開始失敗時は (None, None)。
     """
     if not listen_endpoint and not connect_endpoint:
-        return None
+        return None, None
 
     camera_id = str(input_source) if isinstance(input_source, int) else FrameIdentity.VIDEO
     settings = FramePublisherSettings(
@@ -225,10 +232,13 @@ def start_frame_publisher(
     )
     try:
         zenoh_publisher = stack.enter_context(ZenohFramePublisher(settings))
-        return stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
+        subscriber = stack.enter_context(zenoh_publisher.declare_result_subscriber())
+        display = TrackingDisplay(zenoh_publisher.key, subscriber)
+        publisher = stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
+        return publisher, display
     except Exception:
         LOGGER.exception("Zenoh Publisherを開始できないため、画像取得だけ続けます")
-        return None
+        return None, None
 
 
 def main() -> int:
@@ -261,13 +271,13 @@ def main() -> int:
 
     try:
         with ExitStack() as stack:
-            frame_publisher = start_frame_publisher(
+            frame_publisher, tracking_display = start_frame_publisher(
                 stack,
                 input_source,
                 os.environ.get(EnvironmentVariable.ZENOH_LISTEN, ""),
                 os.environ.get(EnvironmentVariable.ZENOH_CONNECT, ""),
             )
-            run_capture(input_source, frame_publisher, bbox_input)
+            run_capture(input_source, frame_publisher, bbox_input, tracking_display)
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION

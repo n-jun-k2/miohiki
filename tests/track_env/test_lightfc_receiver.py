@@ -27,7 +27,7 @@ cases = [
 
 
 @pytest.mark.parametrize("case,changes,valid", cases, ids=[case[0] for case in cases])
-def test_sampleの検証(case: str, changes: dict, valid: bool) -> None:
+def test_validate_sample(case: str, changes: dict, valid: bool) -> None:
     """同一 Sample のフレームと初期 BBOX の整合を確認する。
 
     Args:
@@ -92,7 +92,7 @@ tracking_cases = [("初期化後の追跡と重複拒否", "stream", 8)]
 
 
 @pytest.mark.parametrize("case,key,seq", tracking_cases, ids=[case[0] for case in tracking_cases])
-def test_受信画像から追跡(case: str, key: str, seq: int) -> None:
+def test_tracking_received_frames(case: str, key: str, seq: int) -> None:
     """初期化・RGB 変換・対応付け・古いデータの拒否を確認する。
 
     Args:
