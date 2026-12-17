@@ -24,6 +24,7 @@ services:
     environment:
       INPUT_SOURCE: ${INPUT_SOURCE:-video}
       VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
+      VIDEO_PLAYBACK_FPS: ${VIDEO_PLAYBACK_FPS:-}
       CAMERA_ID: ${CAMERA_ID:-0}
       BBOX_X: ${BBOX_X:-}
       BBOX_Y: ${BBOX_Y:-}

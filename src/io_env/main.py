@@ -40,6 +40,28 @@ from io_env.tracking_display import TrackingDisplay
 LOGGER = logging.getLogger(__name__)
 
 
+def parse_video_playback_fps(value: str) -> float | None:
+    """動画の再生 FPS 設定を解析する。
+
+    Args:
+        value: 任意の再生 FPS の文字列。
+    Returns:
+        指定された FPS。空文字の場合は None。
+    Raises:
+        ValueError: 数値でない、有効範囲外、または有限でない場合。
+    """
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        fps = float(text)
+    except ValueError as error:
+        raise ValueError("VIDEO_PLAYBACK_FPSは正の有限数で指定してください") from error
+    if not math.isfinite(fps) or fps < FrameTiming.MILLISECONDS_PER_SECOND / FrameTiming.MAXIMUM_DELAY_MS:
+        raise ValueError("VIDEO_PLAYBACK_FPSは表示可能な正の有限数で指定してください")
+    return fps
+
+
 def get_frame_delay_ms(fps: float) -> int:
     """入力映像のFPSからOpenCVの表示待機時間を計算する。
 
@@ -128,6 +150,7 @@ def run_capture(
     frame_publisher: AnnotatedFramePublisher | None = None,
     bbox_input: BoundingBox | None = None,
     tracking_display: TrackingDisplay | None = None,
+    playback_fps: float | None = None,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
@@ -136,6 +159,7 @@ def run_capture(
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
         bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
         tracking_display: 指定時は追跡結果を表示する。
+        playback_fps: 動画の再生 FPS。未指定時とカメラでは入力の FPS を使用する。
 
     Returns:
         なし。
@@ -145,7 +169,10 @@ def run_capture(
     """
     try:
         with open_video_capture(input_source, cv2.VideoCapture) as capture:
-            fps = capture.get(cv2.CAP_PROP_FPS)
+            if isinstance(input_source, str) and playback_fps is not None:
+                fps = playback_fps
+            else:
+                fps = capture.get(cv2.CAP_PROP_FPS)
             frame_delay_ms = get_frame_delay_ms(fps)
             display_frames(
                 capture,
@@ -265,6 +292,9 @@ def main() -> int:
             os.environ.get(EnvironmentVariable.BBOX_WIDTH, ""),
             os.environ.get(EnvironmentVariable.BBOX_HEIGHT, ""),
         )
+        playback_fps = parse_video_playback_fps(
+            os.environ.get(EnvironmentVariable.VIDEO_PLAYBACK_FPS, "")
+        )
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION
@@ -277,7 +307,7 @@ def main() -> int:
                 os.environ.get(EnvironmentVariable.ZENOH_LISTEN, ""),
                 os.environ.get(EnvironmentVariable.ZENOH_CONNECT, ""),
             )
-            run_capture(input_source, frame_publisher, bbox_input, tracking_display)
+            run_capture(input_source, frame_publisher, bbox_input, tracking_display, playback_fps)
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION
