@@ -255,7 +255,7 @@ docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
   --video /data/video.mp4 --checkpoint /opt/LightFC/checkpoints/output/checkpoints/train/lightfc/baseline_v1_release_backbone_tinyvit/lightfc_ep0400.pth.tar --bbox 100 100 80 80 --output /output/tracked.mp4
 ```
 
-上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。Zenoh による追跡結果の返却は今後の作業です。
+上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。
 
 IO_ENV が配信する JPEG と同じ Sample の初期 BBOX で LightFC を初期化し、後続フレームを追跡するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
 
@@ -264,4 +264,8 @@ VIDEO_PATH=/data/video.mp4 docker compose up -d io-env
 docker compose run --rm --no-deps lightfc python -u -m track_env.lightfc --count 3
 ```
 
-受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。追跡結果の Zenoh 返却と SHM の実利用は未確認です。
+受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。
+
+追跡結果は Zenoh SHM バッファに JSON を格納し、`miohiki/track-env/results/v1/lightfc/{io_env_id}/{camera_id}/{publisher_session_id}` に配信します。`key` は元画像のキー、`frame_seq` はそのフレーム番号、`bbox` は `[x, y, 幅, 高さ]`、`event` は初期化または追跡を表します。Zenoh の配信は永続保存や配達保証ではなく、購読開始前の結果は取得できません。SHM が不足した場合は配信エラーで終了します。
+
+同一ホストの直接接続した別コンテナで、受信した追跡結果の `sample.payload.as_shm()` が `None` でないことを確認しました。別ホストへの転送と、IO_ENV 自身の結果購読・表示は未検証です。Zenoh peer を第三者が中継する構成では検証用購読者に結果が届かず、経路は未確定です。LightFC に直接接続する検証では `LIGHTFC_ZENOH_LISTEN=tcp/0.0.0.0:7448` を設定し、接続元から `tcp/lightfc:7448` を使います。

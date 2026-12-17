@@ -10,6 +10,7 @@ services:
     ipc: service:io-env
     environment:
       ZENOH_CONNECT: ${ZENOH_CONNECT:-tcp/io-env:7447}
+      ZENOH_LISTEN: ${LIGHTFC_ZENOH_LISTEN:-}
     volumes:
       - ./data:/data:ro
       - ./data/output:/output

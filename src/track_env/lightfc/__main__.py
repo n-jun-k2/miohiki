@@ -9,6 +9,7 @@ import zenoh
 
 from .model import create_tracker
 from .receiver import FrameTracker, WireFormat, decode_sample
+from .result_publisher import ResultPublisher
 
 
 def main() -> int:
@@ -35,9 +36,13 @@ def main() -> int:
     config.insert_json5("transport/shared_memory/enabled", "true")
     config.insert_json5("transport/shared_memory/transport_optimization/enabled", "true")
     config.insert_json5("connect/endpoints", json.dumps([args.endpoint]))
+    listen_endpoint = os.environ.get("ZENOH_LISTEN", "")
+    if listen_endpoint:
+        config.insert_json5("listen/endpoints", json.dumps([listen_endpoint]))
     frame_tracker = FrameTracker(create_tracker(args.checkpoint))
     count = 0
     with zenoh.open(config) as session:
+        result_publisher = ResultPublisher(session)
         with session.declare_subscriber(args.key) as subscriber:
             print("Zenoh subscriber ready", file=sys.stderr, flush=True)
             try:
@@ -54,6 +59,7 @@ def main() -> int:
                         print("別ストリームまたは古いフレームを破棄しました", file=sys.stderr, flush=True)
                         continue
                     count += 1
+                    result_publisher.publish(result)
                     print(json.dumps(result), flush=True)
             except KeyboardInterrupt:
                 pass
