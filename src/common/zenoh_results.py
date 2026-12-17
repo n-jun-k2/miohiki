@@ -6,6 +6,8 @@ from typing import Protocol
 
 import zenoh
 
+from common.zenoh_enums import AnnotatedFrameKey
+
 
 class ResultSetting(IntEnum):
     """SHM プールのサイズ。"""
@@ -63,7 +65,7 @@ class ResultPublisher:
         """
         key = result["key"]
         parts = key.split("/")
-        if len(parts) != 7 or "/".join(parts[:4]) != "miohiki/io-env/annotated-frames/v1":
+        if len(parts) != 7 or "/".join(parts[:4]) != AnnotatedFrameKey.PREFIX:
             raise ValueError("結果に対応するフレームキーが不正です")
         result_key = f"{ResultFormat.PREFIX}/{'/'.join(parts[4:])}"
         payload = json.dumps(result, allow_nan=False, separators=(",", ":")).encode("utf-8")

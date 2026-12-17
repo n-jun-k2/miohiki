@@ -8,8 +8,10 @@ import cv2
 import numpy as np
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/track_env/lightfc"))
-from receiver import FrameTracker, ReceivedFrame, decode_sample
+from receiver import FrameTracker
+from common.zenoh_frames import ReceivedFrame, decode_sample
 
 
 cases = [

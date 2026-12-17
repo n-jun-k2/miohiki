@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import zenoh
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/track_env/lightfc"))
-from result_publisher import ResultFormat, ResultPublisher
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from common.zenoh_results import ResultFormat, ResultPublisher
 
 
 cases = [("フレーム対応を保持してSHMから配信",)]

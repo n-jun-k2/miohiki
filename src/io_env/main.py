@@ -28,7 +28,7 @@ from io_env.enums.capture import (
     InputSource,
     WindowName,
 )
-from io_env.zenoh_publisher import (
+from common.zenoh_publisher import (
     FrameIdentity,
     FramePublisherSettings,
     OverlayProfile,

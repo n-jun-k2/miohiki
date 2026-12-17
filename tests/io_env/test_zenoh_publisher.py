@@ -21,7 +21,7 @@ from io_env.annotated_publisher import (
     UnknownSourceTime,
 )
 from io_env.bbox import parse_bbox_input
-from io_env.zenoh_publisher import (
+from common.zenoh_publisher import (
     FramePublisherSettings,
     OverlayProfile,
     ZenohFramePublisher,
@@ -217,7 +217,7 @@ def test_frame_and_initial_bbox_are_published_together(
         received.set()
 
     entity.put = record_put
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(MemorySession(entity)))
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(MemorySession(entity)))
     display = Mock()
     display.waitKey.return_value = -1
     monkeypatch.setattr(io_main, "cv2", display)
@@ -478,7 +478,7 @@ def test_publisher_reuses_session_and_sends_payload_with_attachment(
             """同じSessionを返す。"""
             return session
 
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub())
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub())
     publisher = ZenohFramePublisher(
         settings,
         clock=lambda: event_time,
@@ -521,7 +521,7 @@ def test_declare_failure_closes_session_and_preserves_original_error(
     """
     entity = MemoryEntity()
     session = FailingDeclareSession(entity)
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(session))
 
     with pytest.raises(RuntimeError, match="declare failed"):
         ZenohFramePublisher(settings)
@@ -548,7 +548,7 @@ def test_undeclare_failure_closes_session_and_close_is_idempotent(
     """
     entity = FailingUndeclareEntity()
     session = MemorySession(entity)
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(session))
     publisher = ZenohFramePublisher(settings)
 
     with pytest.raises(RuntimeError, match="undeclare failed"):

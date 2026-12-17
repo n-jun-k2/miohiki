@@ -28,5 +28,5 @@ COPY src/track_env/lightfc/sample.py /app/track_env/lightfc/sample.py
 COPY src/track_env/lightfc/receiver.py /app/track_env/lightfc/receiver.py
 COPY src/track_env/lightfc/model.py /app/track_env/lightfc/model.py
 COPY src/track_env/lightfc/__main__.py /app/track_env/lightfc/__main__.py
-COPY src/track_env/lightfc/result_publisher.py /app/track_env/lightfc/result_publisher.py
+COPY src/common /app/common
 CMD ["sleep", "infinity"]

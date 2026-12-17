@@ -16,9 +16,10 @@ from typing import NotRequired, Protocol, TypedDict
 
 import zenoh
 
-from io_env.annotated_publisher import PublishedFrame, SourceTime
-from io_env.bbox import validate_bbox_for_frame
-from io_env.enums.zenoh_publisher import (
+from common.frame import PublishedFrame, SourceTime
+from common.zenoh_config import make_config
+from common.bbox import validate_bbox_for_frame
+from common.zenoh_enums import (
     AnnotatedFrameKey,
     FrameEncoding,
     FrameIdentity,
@@ -211,24 +212,10 @@ def make_zenoh_config(settings: FramePublisherSettings) -> zenoh.Config:
         設定を有効にするが、この設定だけでは実際に共有メモリが使われたことを
         確認できない。利用には Zenoh と実行環境の対応も必要。
     """
-    config = zenoh.Config()
-    config.insert_json5("mode", '"peer"')
-    config.insert_json5("scouting/multicast/enabled", "false")
-    config.insert_json5("scouting/gossip/enabled", "false")
-    config.insert_json5("transport/shared_memory/enabled", "true")
-    config.insert_json5(
-        "transport/shared_memory/transport_optimization/enabled",
-        "true",
+    return make_config(
+        connect_endpoint=settings.connect_endpoint,
+        listen_endpoint=settings.listen_endpoint,
     )
-    if settings.listen_endpoint:
-        config.insert_json5(
-            "listen/endpoints", json.dumps([settings.listen_endpoint])
-        )
-    if settings.connect_endpoint:
-        config.insert_json5(
-            "connect/endpoints", json.dumps([settings.connect_endpoint])
-        )
-    return config
 
 
 def build_path_event(timestamp: datetime) -> PathEvent:

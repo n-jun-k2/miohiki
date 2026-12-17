@@ -8,12 +8,16 @@ import threading
 import time
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Callable, Literal, NotRequired, Protocol, TypeAlias, TypedDict
+from typing import Callable, Protocol
 
 import cv2
 import numpy as np
 
-from io_env.bbox import BoundingBox
+from common.bbox import BoundingBox
+from common.frame import (
+    CaptureUtcSourceTime, ClockSync, DeviceClockSourceTime, MediaPtsSourceTime,
+    PublishedFrame, SourceTime, TimeBase, UnknownSourceTime,
+)
 from io_env.enums.annotated_publisher import (
     FrameEncoding,
     FrameSequenceLimit,
@@ -26,62 +30,6 @@ from io_env.enums.annotated_publisher import (
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-class TimeBase(TypedDict):
-    """PTSやdevice tickを秒へ換算する整数比。"""
-
-    num: int
-    den: int
-
-
-class ClockSync(TypedDict):
-    """source clockのUTC同期状態と誤差。"""
-
-    state: Literal["synced", "unsynced", "unknown"]
-    uncertainty_ns: int
-
-
-class CaptureUtcSourceTime(TypedDict):
-    """sourceが実capture UTCを提供する場合の時刻。"""
-
-    kind: Literal["capture_utc"]
-    timestamp: str
-    clock_sync: NotRequired[ClockSync]
-
-
-class MediaPtsSourceTime(TypedDict):
-    """動画sourceのpresentation timestamp。"""
-
-    kind: Literal["media_pts"]
-    ticks: int
-    time_base: TimeBase
-    provenance: Literal["measured", "derived"]
-    clock_sync: NotRequired[ClockSync]
-
-
-class DeviceClockSourceTime(TypedDict):
-    """UTCへ変換できないdevice clockの時刻。"""
-
-    kind: Literal["device_clock"]
-    ticks: int
-    clock_id: str
-    time_base: TimeBase
-    clock_sync: NotRequired[ClockSync]
-
-
-class UnknownSourceTime(TypedDict):
-    """source timeが提供されない場合の値。"""
-
-    kind: Literal["unknown"]
-
-
-SourceTime: TypeAlias = (
-    CaptureUtcSourceTime
-    | MediaPtsSourceTime
-    | DeviceClockSourceTime
-    | UnknownSourceTime
-)
 
 
 class FrameImage(Protocol):
@@ -97,18 +45,6 @@ class FrameImage(Protocol):
             画像画素配列。
         """
         ...
-
-
-@dataclass(frozen=True)
-class PublishedFrame:
-    """符号化済みフレームと基本識別情報。"""
-
-    frame_seq: int
-    source_time: SourceTime
-    jpeg_payload: bytes
-    width_px: int
-    height_px: int
-    initial_bbox: BoundingBox | None = None
 
 
 @dataclass(frozen=True)
