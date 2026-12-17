@@ -12,7 +12,7 @@ import cv2
 
 from common.logging_config import configure_logging
 from io_env.annotated_publisher import AnnotatedFramePublisher, UnknownSourceTime
-from io_env.bbox import (
+from common.bbox import (
     BoundingBox,
     create_center_bbox,
     parse_bbox_input,

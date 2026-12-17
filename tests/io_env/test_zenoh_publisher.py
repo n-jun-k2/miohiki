@@ -20,7 +20,7 @@ from io_env.annotated_publisher import (
     PublishedFrame,
     UnknownSourceTime,
 )
-from io_env.bbox import parse_bbox_input
+from common.bbox import parse_bbox_input
 from common.zenoh_publisher import (
     FramePublisherSettings,
     OverlayProfile,

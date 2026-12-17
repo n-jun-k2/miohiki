@@ -15,6 +15,7 @@ from lib.train.admin.stats import AverageMeter, StatValue
 from lib.test.tracker.lightfc import lightFC
 from lib.test.utils import TrackerParams
 from lib.utils.load import load_yaml
+from common.bbox import validate_bbox_for_frame
 
 
 class Drawing(IntEnum):
@@ -60,8 +61,7 @@ def main() -> None:
         fps = capture.get(cv2.CAP_PROP_FPS)
         if not math.isfinite(fps) or fps <= 0:
             raise ValueError("動画の FPS を取得できません")
-        if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > frame_width or y + height > frame_height:
-            raise ValueError("初期 BBOX は画像内の正の幅・高さで指定してください")
+        validate_bbox_for_frame(tuple(args.bbox), frame_width, frame_height)
         lightfc_root = Path(lib.__file__).resolve().parent.parent
         cfg = load_yaml(str(lightfc_root / "experiments/lightfc/baseline_v1_release_backbone_tinyvit.yaml"))
         params = TrackerParams()

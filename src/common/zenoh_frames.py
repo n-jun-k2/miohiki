@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from common.bbox import BoundingBox, validate_bbox_for_frame
 from common.zenoh_enums import AnnotatedFrameKey, OverlayProfile, ZenohSetting
 
 @dataclass(frozen=True)
@@ -15,7 +16,7 @@ class ReceivedFrame:
     """同一 Sample の復号画像、固定 BBOX とフレーム識別情報。"""
 
     image: np.ndarray
-    bbox: tuple[int, int, int, int]
+    bbox: BoundingBox
     stream_key: str
     frame_seq: int
 
@@ -66,6 +67,6 @@ def decode_sample(key: str, payload: bytes, attachment: bytes | None) -> Receive
     image_height, image_width = image.shape[:2]
     if type(metadata.get("width_px")) is not int or type(metadata.get("height_px")) is not int or (image_width, image_height) != (metadata["width_px"], metadata["height_px"]):
         raise ValueError("画像の寸法とメタデータが一致しません")
-    if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > image_width or y + height > image_height:
-        raise ValueError("初期 BBOX が画像の範囲外です")
-    return ReceivedFrame(image, (x, y, width, height), key, seq)
+    bbox = (x, y, width, height)
+    validate_bbox_for_frame(bbox, image_width, image_height)
+    return ReceivedFrame(image, bbox, key, seq)

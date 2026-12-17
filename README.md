@@ -124,7 +124,7 @@ INPUT_SOURCE=camera CAMERA_ID=0 docker compose up --build io-env io-env-viewer
 現行IO_ENVのCapture画像はrawとして送信します。実カメラからの実ウィンドウ表示は未確認です。
 
 `common.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法、指定BBOXと、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
-Zenoh の接続設定、画像 Sample の形式と検証、追跡結果の SHM 配信は `src/common/` に置き、IO_ENV と LightFC の両イメージから利用します。
+Zenoh の接続設定、画像 Sample の形式と検証、追跡結果の SHM 配信は `src/common/` に置き、IO_ENV と LightFC の両イメージから利用します。BBOX の入力・初期位置の生成・フレーム境界検証も `src/common/bbox.py` に集約しています。
 
 接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
 
