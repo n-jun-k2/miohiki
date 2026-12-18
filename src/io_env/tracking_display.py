@@ -62,7 +62,7 @@ class TrackingDisplay:
         sample = self.subscriber.try_recv()
         if sample is not None:
             try:
-                result = decode_result(str(sample.key_expr), sample.payload.to_bytes(), self.frame_key)
+                result = decode_result(str(sample.key_expr), sample.payload.to_bytes(), self.frame_key, self.frame_key.rsplit('/', 3)[0])
             except ValueError as error:
                 LOGGER.warning("不正な追跡結果を破棄: %s", error)
             else:

@@ -19,6 +19,7 @@ from common.bbox import (
     validate_bbox_for_frame,
 )
 from common.cv_helper import open_video_capture, read_frames
+from common.zenoh_enums import AnnotatedFrameKey, InitialBboxKey
 from io_env.enums.capture import (
     CameraSetting,
     DisplayKey,
@@ -256,6 +257,8 @@ def start_frame_publisher(
         connect_endpoint=connect_endpoint,
         listen_endpoint=listen_endpoint,
         overlay_profile=OverlayProfile.RAW_FRAME,
+        initial_bbox_key=os.environ.get("INITIAL_BBOX_KEY", InitialBboxKey.PREFIX),
+        frame_key=os.environ.get("FRAME_KEY", AnnotatedFrameKey.PREFIX),
     )
     try:
         zenoh_publisher = stack.enter_context(ZenohFramePublisher(settings))

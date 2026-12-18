@@ -8,6 +8,12 @@ class AnnotatedFrameKey(StrEnum):
     PREFIX = "miohiki/io-env/annotated-frames/v1"
 
 
+class InitialBboxKey(StrEnum):
+    """初期 BBOX の配信先。"""
+
+    PREFIX = "miohiki/io-env/initial-bbox/v1"
+
+
 class FrameIdentity(StrEnum):
     """固定のIO_ENV画像stream identity。"""
 

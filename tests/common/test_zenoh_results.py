@@ -83,6 +83,25 @@ def test_keep_only_latest_tracking_result() -> None:
             assert subscriber.try_recv() is None
 
 
+def test_publish_custom_frame_key() -> None:
+    """指定した画像キーに対応する結果を送受信する。
+
+    Args:
+        なし。
+    Returns:
+        なし。
+    """
+    config = zenoh.Config()
+    config.insert_json5("scouting/multicast/enabled", "false")
+    frame_key = "custom/frames/io-env/video/session"
+    result = {"key": frame_key, "frame_seq": 1, "event": "tracked", "bbox": [1, 2, 3, 4]}
+    with zenoh.open(config) as session:
+        with session.declare_subscriber(f"{ResultFormat.PREFIX}/**") as subscriber:
+            ResultPublisher(session, "custom/frames").publish(result)
+            sample = subscriber.recv()
+            assert decode_result(str(sample.key_expr), sample.payload.to_bytes(), frame_key, "custom/frames").frame_seq == 1
+
+
 decode_cases = [
     ("フレーム番号の真偽値を拒否", {"frame_seq": True}),
     ("負の幅を拒否", {"bbox": [1, 2, -3, 4]}),

@@ -34,22 +34,23 @@ class TrackingResult:
     bbox: tuple[float, float, float, float]
 
 
-def decode_result(result_key: str, payload: bytes, frame_key: str) -> TrackingResult:
+def decode_result(result_key: str, payload: bytes, frame_key: str, frame_prefix: str = AnnotatedFrameKey.PREFIX) -> TrackingResult:
     """追跡結果と入力ストリームの対応・数値を検証する。
 
     Args:
         result_key: 追跡結果の Zenoh キー。
         payload: JSON 形式の追跡結果。
         frame_key: 現在の入力ストリームキー。
+        frame_prefix: 許可するフレームキーの接頭辞。
     Returns:
         検証済みのフレーム番号と BBOX。
     Raises:
         ValueError: 入力が不正または別ストリームの場合。
     """
     parts = frame_key.split("/")
-    if len(parts) != 7 or "/".join(parts[:4]) != AnnotatedFrameKey.PREFIX:
+    if len(parts) < 4 or "/".join(parts[:-3]) != frame_prefix:
         raise ValueError("入力フレームキーが不正です")
-    if result_key != f"{ResultFormat.PREFIX}/{'/'.join(parts[4:])}":
+    if result_key != f"{ResultFormat.PREFIX}/{'/'.join(parts[-3:])}":
         raise ValueError("追跡結果のキーが一致しません")
     try:
         result = json.loads(payload)
@@ -96,15 +97,17 @@ class Session(Protocol):
 class ResultPublisher:
     """追跡結果を書き込む SHM プールと Zenoh セッション。"""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, frame_prefix: str = AnnotatedFrameKey.PREFIX) -> None:
         """指定セッションを使う SHM プールを作る。
 
         Args:
             session: Zenoh セッション。
+            frame_prefix: 許可するフレームキーの接頭辞。
         Returns:
             なし。
         """
         self._session = session
+        self._frame_prefix = frame_prefix
         self._provider = zenoh.shm.ShmProvider.default_backend(ResultSetting.SHM_POOL_BYTES)
 
     def publish(self, result: dict) -> None:
@@ -120,9 +123,9 @@ class ResultPublisher:
         """
         key = result["key"]
         parts = key.split("/")
-        if len(parts) != 7 or "/".join(parts[:4]) != AnnotatedFrameKey.PREFIX:
+        if len(parts) < 4 or "/".join(parts[:-3]) != self._frame_prefix:
             raise ValueError("結果に対応するフレームキーが不正です")
-        result_key = f"{ResultFormat.PREFIX}/{'/'.join(parts[4:])}"
+        result_key = f"{ResultFormat.PREFIX}/{'/'.join(parts[-3:])}"
         payload = json.dumps(result, allow_nan=False, separators=(",", ":")).encode("utf-8")
         buffer = self._provider.alloc(len(payload), policy=zenoh.shm.GarbageCollect())
         buffer[:] = payload

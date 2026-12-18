@@ -11,6 +11,8 @@ services:
     environment:
       ZENOH_CONNECT: ${ZENOH_CONNECT:-tcp/io-env:7447}
       ZENOH_LISTEN: ${LIGHTFC_ZENOH_LISTEN:-}
+      INITIAL_BBOX_KEY: ${INITIAL_BBOX_KEY-miohiki/io-env/initial-bbox/v1}
+      FRAME_KEY: ${FRAME_KEY:-miohiki/io-env/annotated-frames/v1}
     volumes:
       - ./data:/data:ro
       - ./data/output:/output
@@ -30,6 +32,8 @@ services:
       BBOX_Y: ${BBOX_Y:-}
       BBOX_WIDTH: ${BBOX_WIDTH:-}
       BBOX_HEIGHT: ${BBOX_HEIGHT:-}
+      INITIAL_BBOX_KEY: ${INITIAL_BBOX_KEY-miohiki/io-env/initial-bbox/v1}
+      FRAME_KEY: ${FRAME_KEY:-miohiki/io-env/annotated-frames/v1}
       DISPLAY: ${DISPLAY:-:0}
       ZENOH_LISTEN: ${ZENOH_LISTEN:-tcp/0.0.0.0:7447}
     ipc: shareable

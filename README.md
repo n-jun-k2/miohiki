@@ -264,14 +264,18 @@ docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
 
 上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。
 
-IO_ENV が配信する JPEG と同じ Sample の初期 BBOX で LightFC を初期化し、後続フレームを追跡するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
+IO_ENV が専用の Zenoh キーに配信する初期 BBOX で LightFC を初期化し、フレームを追跡するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
 
 ```bash
 VIDEO_PATH=/data/video.mp4 docker compose up -d io-env
 docker compose run --rm --no-deps lightfc python -u -m track_env.lightfc --count 3
 ```
 
-受信した最初のフレームとその BBOX で初期化し、後続フレームの推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に受信したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。
+初期 BBOX は `{INITIAL_BBOX_KEY}/{io_env_id}/{camera_id}/{publisher_session_id}` に整数の `[x, y, 幅, 高さ]` として繰り返し配信します。Compose では両サービスに同じ `INITIAL_BBOX_KEY` を設定し、既定の接頭辞は `miohiki/io-env/initial-bbox/v1` です。Track_ENV は接頭辞に `/**` を付けて購読し、`--bbox-key` で購読キー式を直接指定することもできます。接頭辞が空の場合、IO_ENV は BBOX を配信せず、Track_ENV は初期化を待機します。空の BBOX を受信した場合も初期化せず待機します。対応する配信元の BBOX が届いた後のフレームで初期化します。Track_ENV は最新フレームを最大 1 件保持し、処理中の中間フレームを破棄します。IO_ENV は従来どおりフレームを配信します。
+
+画像フレームの接頭辞は両サービス共通の `FRAME_KEY` で指定します。既定値は `miohiki/io-env/annotated-frames/v1` で、IO_ENV はこの後ろに配信元識別子を付け、Track_ENV は接頭辞配下を購読します。別々に起動する場合も両サービスで同じ値を指定してください。
+
+推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に初期化したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。
 
 IO_ENV は自分の Zenoh セッションで追跡結果を購読し、最新の BBOX を取得中の最新フレームに描画します。受信キューは最新 1 件を保持し、中間の更新は破棄します。画像と結果のフレーム番号の同期や結果待ちは行わないため、追跡が遅れた場合は異なる時点の BBOX が描画されます。新しい結果が届かない間は最後の BBOX を表示し続け、別ストリームや不正な結果、古いフレーム番号は無視します。結果をまだ受信していない場合は元画像を表示します。
 

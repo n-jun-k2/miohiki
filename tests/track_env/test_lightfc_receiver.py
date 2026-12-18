@@ -16,7 +16,7 @@ from common.zenoh_frames import ReceivedFrame, decode_sample
 
 cases = [
     ("同じSampleから画像とBBOXを取得", {}, True),
-    ("初期BBOXがない", {"initial_bbox": None}, False),
+    ("初期BBOXがない", {"initial_bbox": None}, True),
     ("初期BBOXが画像外", {"initial_bbox": {"x_px": 9, "y_px": 0, "width_px": 2, "height_px": 2}}, False),
     ("フレーム番号が真偽値", {"frame_seq": True}, False),
     ("画像寸法が不一致", {"width_px": 11}, False),
@@ -45,7 +45,7 @@ def test_validate_sample(case: str, changes: dict, valid: bool) -> None:
     key = "miohiki/io-env/annotated-frames/v1/io-env/video/session"
     if valid:
         frame = decode_sample(key, jpeg.tobytes(), json.dumps(metadata).encode())
-        assert frame.bbox == (1, 2, 3, 4), case
+        assert frame.bbox == (None if changes.get("initial_bbox", {}) is None else (1, 2, 3, 4)), case
         assert frame.frame_seq == 3 and frame.image.shape == (8, 10, 3), case
     else:
         with pytest.raises(ValueError):
@@ -106,7 +106,9 @@ def test_tracking_received_frames(case: str, key: str, seq: int) -> None:
     processor = FrameTracker(tracker)
     image = np.full((8, 10, 3), [1, 2, 3], dtype=np.uint8)
     first = ReceivedFrame(image, (1, 2, 3, 4), key, seq)
-    assert processor.process(first) == {"key": key, "frame_seq": seq, "event": "initialized", "bbox": [1, 2, 3, 4]}, case
+    assert processor.process(first) is None, case
+    assert tracker.calls == [], case
+    assert processor.process(first, (1, 2, 3, 4)) == {"key": key, "frame_seq": seq, "event": "initialized", "bbox": [1, 2, 3, 4]}, case
     assert tracker.calls[0][1][0, 0].tolist() == [3, 2, 1], case
     assert tracker.calls[0][2] == {"init_bbox": [1, 2, 3, 4]}, case
     assert processor.process(first) is None, case
@@ -114,3 +116,24 @@ def test_tracking_received_frames(case: str, key: str, seq: int) -> None:
     result = processor.process(ReceivedFrame(image, first.bbox, key, seq + 1))
     assert result == {"key": key, "frame_seq": seq + 1, "event": "tracked", "bbox": [2, 3, 4, 5]}, case
     assert [call[0] for call in tracker.calls] == ["initialize", "track"], case
+    processor.reset()
+    assert processor.process(ReceivedFrame(image, first.bbox, key, seq + 2)) is None, case
+    assert [call[0] for call in tracker.calls] == ["initialize", "track"], case
+    assert processor.process(ReceivedFrame(image, first.bbox, key, seq + 3), (1, 2, 3, 4))["event"] == "initialized", case
+
+
+def test_decode_custom_frame_key() -> None:
+    """指定された接頭辞でフレームの識別子を検証する。
+
+    Args:
+        なし。
+    Returns:
+        なし。
+    """
+    metadata = {"schema_version": 1, "io_env_id": "io-env", "camera_id": "video", "publisher_session_id": "session", "frame_seq": 3, "width_px": 10, "height_px": 8, "overlay_profile": "raw"}
+    ok, jpeg = cv2.imencode(".jpg", np.zeros((8, 10, 3), dtype=np.uint8))
+    assert ok
+    key = "custom/frames/io-env/video/session"
+    assert decode_sample(key, jpeg.tobytes(), json.dumps(metadata).encode(), "custom/frames").stream_key == key
+    with pytest.raises(ValueError):
+        decode_sample(key, jpeg.tobytes(), json.dumps(metadata).encode())

@@ -23,6 +23,7 @@ from common.zenoh_enums import (
     AnnotatedFrameKey,
     FrameEncoding,
     FrameIdentity,
+    InitialBboxKey,
     OverlayProfile,
     PathAction,
     PathService,
@@ -98,6 +99,17 @@ class PublisherEntity(Protocol):
 class ZenohSession(Protocol):
     """Zenoh Sessionの利用する最小操作。"""
 
+    def put(self, key_expr: str, payload: bytes) -> object:
+        """指定キーへデータを配信する。
+
+        Args:
+            key_expr: 配信先。
+            payload: 配信するバイト列。
+        Returns:
+            Zenoh の送信結果。
+        """
+        ...
+
     def declare_publisher(self, key_expr: str, *, encoding: str) -> PublisherEntity:
         """keyへPublisherを一度だけ宣言する。
 
@@ -146,6 +158,8 @@ class FramePublisherSettings:
     connect_endpoint: str = ""
     listen_endpoint: str = ""
     overlay_profile: OverlayProfile = OverlayProfile.BBOX_AND_TRACK_ID
+    initial_bbox_key: str = InitialBboxKey.PREFIX
+    frame_key: str = AnnotatedFrameKey.PREFIX
 
 
 def is_valid_identifier(identifier: str) -> bool:
@@ -187,7 +201,7 @@ def build_frame_key(settings: FramePublisherSettings, session_id: str) -> str:
         raise ValueError("publisher_session_idはUUIDv4で指定してください")
 
     return (
-        f"{AnnotatedFrameKey.PREFIX}/{settings.io_env_id}/"
+        f"{settings.frame_key}/{settings.io_env_id}/"
         f"{settings.camera_id}/{session_id}"
     )
 
@@ -498,7 +512,7 @@ class ZenohFramePublisher:
         """
         from common.zenoh_results import ResultFormat, ResultSetting
 
-        result_key = f"{ResultFormat.PREFIX}/{'/'.join(self._key.split('/')[4:])}"
+        result_key = f"{ResultFormat.PREFIX}/{'/'.join(self._key.split('/')[-3:])}"
         return self._session.declare_subscriber(
             result_key, zenoh.handlers.RingChannel(ResultSetting.SUBSCRIBER_QUEUE_CAPACITY)
         )
@@ -544,6 +558,9 @@ class ZenohFramePublisher:
             encoding=FrameEncoding.JPEG,
             attachment=attachment,
         )
+        if frame.initial_bbox is not None and self._settings.initial_bbox_key:
+            bbox_key = f"{self._settings.initial_bbox_key}/{'/'.join(self._key.split('/')[-3:])}"
+            self._session.put(bbox_key, json.dumps(list(frame.initial_bbox)).encode())
 
     def close(self) -> None:
         """Publisher を解除してからセッションを閉じる。

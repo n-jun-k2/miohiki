@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from common.zenoh_frames import ReceivedFrame
+from common.bbox import BoundingBox, validate_bbox_for_frame
 
 
 class Tracker(Protocol):
@@ -50,11 +51,23 @@ class FrameTracker:
         self.stream_key: str | None = None
         self.last_seq: int | None = None
 
-    def process(self, frame: ReceivedFrame) -> dict | None:
+    def reset(self) -> None:
+        """追跡を未初期化状態へ戻す。
+
+        Args:
+            なし。
+        Returns:
+            なし。
+        """
+        self.stream_key = None
+        self.last_seq = None
+
+    def process(self, frame: ReceivedFrame, initial_bbox: BoundingBox | None = None) -> dict | None:
         """最初の受信フレームで初期化し、後続フレームを追跡する。
 
         Args:
-            frame: 同一 Sample から復号したフレームと BBOX。
+            frame: 復号したフレーム。
+            initial_bbox: 専用入力先から取得した初期 BBOX。
         Returns:
             対応するキー・番号・BBOX、または別ストリームや重複時は None。
         """
@@ -62,10 +75,15 @@ class FrameTracker:
             return None
         if self.last_seq is not None and frame.frame_seq <= self.last_seq:
             return None
+        if self.stream_key is None:
+            if initial_bbox is None:
+                return None
+            height, width = frame.image.shape[:2]
+            validate_bbox_for_frame(initial_bbox, width, height)
         image = cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
         if self.stream_key is None:
-            self.tracker.initialize(image, {"init_bbox": list(frame.bbox)})
-            bbox = list(frame.bbox)
+            self.tracker.initialize(image, {"init_bbox": list(initial_bbox)})
+            bbox = list(initial_bbox)
             event = "initialized"
         else:
             bbox = self.tracker.track(image)["target_bbox"]
