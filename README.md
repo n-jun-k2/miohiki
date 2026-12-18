@@ -235,3 +235,23 @@ research-agent-skills:experimental-design を使って、追跡精度と処理�
 ## 記録と成果物
 
 報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
+
+## Docker 開発ツール
+
+WSL 上で Docker Engine を使い、Git と GitHub CLI を含むイメージをビルドします。ベースイメージと両ツールのバージョンは `docker/dev-tools/Dockerfile` で固定しています。
+
+```bash
+docker build -t miohiki-dev-tools:1 docker/dev-tools
+./docker/dev-tools/run.sh git --version
+./docker/dev-tools/run.sh gh --version
+./docker/dev-tools/run.sh git status
+./docker/dev-tools/run.sh gh repo view
+```
+
+`run.sh` は指定したコマンドを非対話で実行し、引数がない場合は使い方を表示します。既定ではこのリポジトリを `/workspace` に、ホストの `${GH_CONFIG_DIR:-$HOME/.config/gh}` を `/github-auth` に読み取り専用でマウントします。GitHub CLI の認証情報はイメージに含めません。実行前に使用アカウントを確認してください。別の場所を指定する例は次のとおりです。
+
+認証は設定ディレクトリ内に保存された資格情報で確認しています。ホストの OS キーリングに保存した資格情報は、そのディレクトリだけのマウントでは利用できません。また、Alpine のパッケージ配布状況や間接依存は更新されるため、将来の再ビルドや完全に同一の成果物は保証されません。
+
+```bash
+./docker/dev-tools/run.sh --repo /path/to/repository --gh-config /path/to/gh-config -- git status
+```
