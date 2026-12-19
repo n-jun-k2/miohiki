@@ -503,23 +503,29 @@ def test_main_closes_publishers_after_capture(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_CONNECT, "")
     zenoh_publisher = MagicMock()
     frame_publisher = MagicMock()
+    reader = Mock()
     events = Mock()
     events.attach_mock(zenoh_publisher, "zenoh")
     events.attach_mock(frame_publisher, "frame")
+    events.attach_mock(reader, "reader")
     events.attach_mock(Mock(), "capture")
     monkeypatch.setattr(io_main, "ZenohFramePublisher", Mock(return_value=zenoh_publisher))
     monkeypatch.setattr(io_main, "AnnotatedFramePublisher", Mock(return_value=frame_publisher))
+    monkeypatch.setattr(io_main, "TrackingResultReader", Mock(return_value=reader))
     monkeypatch.setattr(io_main, "run_capture", events.capture)
 
     assert io_main.main() == io_main.ExitCode.SUCCESS
     args = events.capture.call_args.args
     assert args[:3] == ("video.mp4", frame_publisher.__enter__.return_value, None)
     assert isinstance(args[3], io_main.TrackingDisplay)
-    subscriber = zenoh_publisher.__enter__.return_value.declare_result_subscriber.return_value
-    subscriber.__exit__.assert_called_once_with(subscriber, None, None, None)
+    reader.start.assert_called_once_with()
+    reader.close.assert_called_once_with()
     frame_publisher.__exit__.assert_called_once_with(frame_publisher, None, None, None)
     zenoh_publisher.__exit__.assert_called_once_with(zenoh_publisher, None, None, None)
     assert events.mock_calls.index(call.frame.__exit__(frame_publisher, None, None, None)) < events.mock_calls.index(
+        call.zenoh.__exit__(zenoh_publisher, None, None, None)
+    )
+    assert events.mock_calls.index(call.reader.close()) < events.mock_calls.index(
         call.zenoh.__exit__(zenoh_publisher, None, None, None)
     )
 

@@ -9,7 +9,7 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import NotRequired, Protocol, TypedDict
@@ -107,6 +107,17 @@ class ZenohSession(Protocol):
             payload: 配信するバイト列。
         Returns:
             Zenoh の送信結果。
+        """
+        ...
+
+    def get(self, key_expr: str, *, timeout: float) -> Iterable[zenoh.Reply]:
+        """指定キーの現在値を問い合わせる。
+
+        Args:
+            key_expr: 問い合わせ先。
+            timeout: 応答を待つ最大秒数。
+        Returns:
+            応答を反復できるハンドラー。
         """
         ...
 
@@ -516,6 +527,17 @@ class ZenohFramePublisher:
         return self._session.declare_subscriber(
             result_key, zenoh.handlers.RingChannel(ResultSetting.SUBSCRIBER_QUEUE_CAPACITY)
         )
+
+    def query_results(self, key: str, timeout: float) -> Iterable[zenoh.Reply]:
+        """同じセッションで追跡結果の現在値を問い合わせる。
+
+        Args:
+            key: 結果を読み取る Zenoh キー。
+            timeout: 応答を待つ最大秒数。
+        Returns:
+            Zenoh の応答を受け取るハンドラー。
+        """
+        return self._session.get(key, timeout=timeout)
 
     @property
     def session_id(self) -> str:

@@ -1,118 +1,79 @@
-"""最新の追跡結果を最新フレームへ描画する。"""
-
-import json
-from dataclasses import dataclass
+"""追跡結果が空の場合を含む IO_ENV の描画。"""
 
 import numpy as np
 import pytest
 
-from common.zenoh_results import ResultFormat
+from common.zenoh_results import TrackingResult
 from io_env.tracking_display import TrackingDisplay
 
 
-class Payload:
-    """Zenoh payload のテスト代替。"""
+class Reader:
+    """テスト用の現在値。"""
 
-    def __init__(self, value: bytes) -> None:
-        """JSON バイト列を保持する。
+    def __init__(self, result: TrackingResult | None) -> None:
+        """現在値を設定する。
 
         Args:
-            value: JSON バイト列。
+            result: 現在の追跡結果。
         Returns:
             なし。
         """
-        self.value = value
+        self.result = result
 
-    def to_bytes(self) -> bytes:
-        """保持したバイト列を返す。
-
-        Args:
-            なし。
-        Returns:
-            JSON バイト列。
-        """
-        return self.value
-
-
-@dataclass
-class Sample:
-    """結果 Sample のテスト代替。"""
-
-    key_expr: str
-    payload: Payload
-
-
-class Subscriber:
-    """テスト用 Sample を順番に返す。"""
-
-    def __init__(self, samples: list[Sample]) -> None:
-        """購読結果を設定する。
-
-        Args:
-            samples: 受信順の Sample。
-        Returns:
-            なし。
-        """
-        self.samples = samples
-
-    def try_recv(self) -> Sample | None:
-        """Sample があれば一つ返す。
+    def latest(self) -> TrackingResult | None:
+        """現在値を返す。
 
         Args:
             なし。
         Returns:
-            Sample または None。
+            追跡結果または None。
         """
-        return self.samples.pop(0) if self.samples else None
+        return self.result
 
 
 cases = [
-    ("結果を最新フレームに描画", "video", [1, 1, 3, 3], True),
-    ("異なるストリームを拒否", "other", [1, 1, 3, 3], False),
-    ("画像外の座標を拒否", "video", [9, 1, 3, 3], False),
-    ("非有限の座標を拒否", "video", [float("nan"), 1, 3, 3], False),
+    ("結果がある場合は描画", (1, 1, 3, 3), True),
+    ("画像外の結果は描画しない", (9, 1, 3, 3), False),
+    ("結果が空の場合は描画しない", None, False),
 ]
 
 
-@pytest.mark.parametrize("case,camera,bbox,drawn", cases, ids=[case[0] for case in cases])
-def test_draw_latest_tracking_result(case: str, camera: str, bbox: list, drawn: bool) -> None:
-    """異なる元フレーム番号でも最新画像に安全な結果だけ描く。
+@pytest.mark.parametrize("case,bbox,drawn", cases, ids=[case[0] for case in cases])
+def test_draw_current_result(case: str, bbox: tuple[int, int, int, int] | None, drawn: bool) -> None:
+    """現在の結果だけをフレームに描画する。
 
     Args:
         case: ケース名。
-        camera: 結果のカメラ ID。
-        bbox: 結果の座標。
+        bbox: 現在の座標、または空。
         drawn: 描画される場合 True。
     Returns:
         なし。
     """
     frame_key = "miohiki/io-env/annotated-frames/v1/io-env/video/session"
-    result_key = f"{ResultFormat.PREFIX}/io-env/{camera}/session"
-    payload = Payload(json.dumps({"key": frame_key, "frame_seq": 2, "event": "tracked", "bbox": bbox}).encode())
-    display = TrackingDisplay(frame_key, Subscriber([Sample(result_key, payload)]))
+    result = TrackingResult(frame_key, 2, bbox) if bbox is not None else None
+    display = TrackingDisplay(frame_key, Reader(result))
     original = np.zeros((10, 10, 3), dtype=np.uint8)
     image = display.update(original)
     assert bool(image[1, 1, 1] == 255) == drawn, case
     assert np.all(original == 0), case
 
 
-def test_keep_displaying_latest_frame_without_updates() -> None:
-    """新しい結果が届かなくても最新画像へ保持中の BBOX を描画する。
+clear_cases = [("一度描画した後に空になれば描画しない",)]
+
+
+@pytest.mark.parametrize("case", clear_cases, ids=[case[0] for case in clear_cases])
+def test_empty_result_removes_display(case: str) -> None:
+    """保持済み結果が空になった次のフレームでは描画しない。
 
     Args:
-        なし。
+        case: ケース名。
     Returns:
         なし。
     """
-    frame_key = "miohiki/io-env/annotated-frames/v1/io-env/video/session"
-    key = f"{ResultFormat.PREFIX}/io-env/video/session"
-    def_result = {"key": frame_key, "frame_seq": 3, "event": "tracked", "bbox": [1, 1, 3, 3]}
-    old_result = {"key": frame_key, "frame_seq": 2, "event": "tracked", "bbox": [5, 5, 3, 3]}
-    display = TrackingDisplay(frame_key, Subscriber([Sample(key, Payload(json.dumps(def_result).encode())), Sample(key, Payload(json.dumps(old_result).encode()))]))
-    display.update(np.zeros((10, 10, 3), dtype=np.uint8))
-    next_frame = np.full((10, 10, 3), 60, dtype=np.uint8)
-    annotated = display.update(next_frame)
-    assert display.latest is not None and display.latest.frame_seq == 3
-    assert annotated[8, 8].tolist() == [60, 60, 60]
-    assert annotated[1, 1].tolist() == [0, 255, 0]
-    assert np.all(next_frame == 60)
+    key = "miohiki/io-env/annotated-frames/v1/io-env/video/session"
+    reader = Reader(TrackingResult(key, 3, (1, 1, 3, 3)))
+    display = TrackingDisplay(key, reader)
+    frame = np.zeros((10, 10, 3), dtype=np.uint8)
+    assert display.update(frame)[1, 1, 1] == 255, case
+    reader.result = None
+    assert np.array_equal(display.update(frame), frame), case

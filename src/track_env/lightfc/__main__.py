@@ -4,15 +4,16 @@ import argparse
 import json
 import os
 import sys
+import time
 from contextlib import ExitStack
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 import zenoh
 
 from .model import create_tracker
 from common.zenoh_enums import AnnotatedFrameKey
 from common.zenoh_frames import decode_sample
-from common.zenoh_results import ResultPublisher
+from common.zenoh_results import ResultFormat, ResultPublisher
 from common.zenoh_config import make_config
 from .receiver import FrameTracker
 
@@ -21,6 +22,13 @@ class TrackerSetting(StrEnum):
     """LightFC のモデル設定。"""
 
     CHECKPOINT = "/opt/LightFC/checkpoints/output/checkpoints/train/lightfc/baseline_v1_release_backbone_tinyvit/lightfc_ep0400.pth.tar"
+
+
+class ReceiverTiming(IntEnum):
+    """受信待機の間隔。"""
+
+    IDLE_MILLISECONDS = 10
+    MILLISECONDS_PER_SECOND = 1000
 
 
 def main() -> int:
@@ -50,22 +58,26 @@ def main() -> int:
     with zenoh.open(config) as session:
         result_publisher = ResultPublisher(session, frame_prefix)
         with ExitStack() as stack:
+            stack.enter_context(session.declare_queryable(f"{ResultFormat.PREFIX}/**", result_publisher.reply, complete=True))
             subscriber = stack.enter_context(session.declare_subscriber(args.key, zenoh.handlers.RingChannel(1)))
             bbox_subscriber = stack.enter_context(session.declare_subscriber(args.bbox_key, zenoh.handlers.RingChannel(1))) if args.bbox_key else None
             bbox_by_stream = {}
             print("Zenoh subscriber ready", file=sys.stderr, flush=True)
             try:
                 while args.count is None or count < args.count:
-                    sample = subscriber.recv()
                     if bbox_subscriber is not None:
                         bbox_sample = bbox_subscriber.try_recv()
                         if bbox_sample is not None:
                             bbox_key = str(bbox_sample.key_expr)
                             stream_id = "/".join(bbox_key.split("/")[-3:])
                             try:
-                                values = json.loads(bbox_sample.payload.to_bytes())
+                                payload = bbox_sample.payload.to_bytes()
+                                values = json.loads(payload) if payload.strip() else None
                                 if values in (None, []):
                                     bbox_by_stream.pop(stream_id, None)
+                                    if frame_tracker.stream_key is not None and "/".join(frame_tracker.stream_key.split("/")[-3:]) == stream_id:
+                                        result_publisher.clear()
+                                        frame_tracker.reset()
                                 elif isinstance(values, list) and len(values) == 4 and all(type(value) is int for value in values):
                                     bbox_by_stream[stream_id] = tuple(values)
                                 else:
@@ -73,6 +85,10 @@ def main() -> int:
                             except (ValueError, UnicodeDecodeError) as error:
                                 bbox_by_stream.pop(stream_id, None)
                                 print(f"不正な初期 BBOX を破棄しました: {error}", file=sys.stderr, flush=True)
+                    sample = subscriber.try_recv()
+                    if sample is None:
+                        time.sleep(ReceiverTiming.IDLE_MILLISECONDS / ReceiverTiming.MILLISECONDS_PER_SECOND)
+                        continue
                     attachment = sample.attachment.to_bytes() if sample.attachment is not None else None
                     try:
                         frame = decode_sample(str(sample.key_expr), sample.payload.to_bytes(), attachment, frame_prefix)
@@ -82,6 +98,7 @@ def main() -> int:
                     initial_bbox = bbox_by_stream.get("/".join(frame.stream_key.split("/")[-3:]))
                     if initial_bbox is None and (frame_tracker.stream_key is None or frame_tracker.stream_key == frame.stream_key):
                         frame_tracker.reset()
+                        result_publisher.clear()
                         continue
                     try:
                         result = frame_tracker.process(frame, initial_bbox)

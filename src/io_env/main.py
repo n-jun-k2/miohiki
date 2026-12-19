@@ -36,6 +36,7 @@ from common.zenoh_publisher import (
     ZenohFramePublisher,
 )
 from io_env.tracking_display import TrackingDisplay
+from io_env.tracking_results import TrackingResultReader
 
 
 LOGGER = logging.getLogger(__name__)
@@ -262,8 +263,10 @@ def start_frame_publisher(
     )
     try:
         zenoh_publisher = stack.enter_context(ZenohFramePublisher(settings))
-        subscriber = stack.enter_context(zenoh_publisher.declare_result_subscriber())
-        display = TrackingDisplay(zenoh_publisher.key, subscriber)
+        reader = TrackingResultReader(zenoh_publisher.key, zenoh_publisher.query_results)
+        reader.start()
+        stack.callback(reader.close)
+        display = TrackingDisplay(zenoh_publisher.key, reader)
         publisher = stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
         return publisher, display
     except Exception:

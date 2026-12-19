@@ -2,6 +2,7 @@
 
 import json
 import math
+import threading
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from typing import Protocol
@@ -109,6 +110,36 @@ class ResultPublisher:
         self._session = session
         self._frame_prefix = frame_prefix
         self._provider = zenoh.shm.ShmProvider.default_backend(ResultSetting.SHM_POOL_BYTES)
+        self._lock = threading.Lock()
+        self._latest: tuple[str, zenoh.shm.ZShmMut] | None = None
+
+    def clear(self) -> None:
+        """保持中の追跡結果を空にする。
+
+        Args:
+            なし。
+        Returns:
+            なし。
+        """
+        with self._lock:
+            self._latest = None
+
+    def reply(self, query: zenoh.Query) -> None:
+        """結果が存在する場合に問い合わせへ SHM で応答する。
+
+        Args:
+            query: 現在の追跡結果を要求する Zenoh query。
+        Returns:
+            なし。
+        """
+        with self._lock:
+            if self._latest is None or str(query.key_expr) != self._latest[0]:
+                return
+            key, stored = self._latest
+            payload = bytes(stored)
+        buffer = self._provider.alloc(len(payload), policy=zenoh.shm.GarbageCollect())
+        buffer[:] = payload
+        query.reply(key, buffer, encoding=ResultFormat.JSON)
 
     def publish(self, result: dict) -> None:
         """元フレーム識別子を含む結果を SHM に書いて配信する。
@@ -127,6 +158,10 @@ class ResultPublisher:
             raise ValueError("結果に対応するフレームキーが不正です")
         result_key = f"{ResultFormat.PREFIX}/{'/'.join(parts[-3:])}"
         payload = json.dumps(result, allow_nan=False, separators=(",", ":")).encode("utf-8")
-        buffer = self._provider.alloc(len(payload), policy=zenoh.shm.GarbageCollect())
-        buffer[:] = payload
-        self._session.put(result_key, buffer, encoding=ResultFormat.JSON)
+        stored = self._provider.alloc(len(payload), policy=zenoh.shm.GarbageCollect())
+        stored[:] = payload
+        outgoing = self._provider.alloc(len(payload), policy=zenoh.shm.GarbageCollect())
+        outgoing[:] = payload
+        self._session.put(result_key, outgoing, encoding=ResultFormat.JSON)
+        with self._lock:
+            self._latest = (result_key, stored)
