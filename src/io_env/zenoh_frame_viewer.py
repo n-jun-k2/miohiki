@@ -13,7 +13,7 @@ import zenoh
 
 from common.logging_config import configure_logging
 from io_env.enums.zenoh_frame_viewer import ViewerEnvironment, ViewerKey, ViewerSetting, ViewerWindow
-from io_env.zenoh_publisher import (
+from common.zenoh_publisher import (
     AnnotatedFrameKey,
     FrameIdentity,
     FramePublisherSettings,

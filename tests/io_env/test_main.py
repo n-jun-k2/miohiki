@@ -298,6 +298,104 @@ fps_cases = [
 ]
 
 
+playback_fps_cases = [
+    ("未指定は入力 FPS", "", None),
+    ("前後の空白のみは入力 FPS", "  ", None),
+    ("整数 FPS", "10", 10.0),
+    ("小数 FPS", " 2.5 ", 2.5),
+    ("ゼロは不正", "0", ValueError),
+    ("負数は不正", "-1", ValueError),
+    ("文字列は不正", "slow", ValueError),
+    ("無限大は不正", "inf", ValueError),
+    ("NaN は不正", "nan", ValueError),
+    ("待機時間が大きすぎる値は不正", "1e-320", ValueError),
+]
+
+
+@pytest.mark.parametrize("case,value,expected", playback_fps_cases, ids=[c[0] for c in playback_fps_cases])
+def test_parse_video_playback_fps(case: str, value: str, expected: float | type[ValueError] | None) -> None:
+    """再生 FPS の指定と無効な値を検証する。
+
+    Args:
+        case: ケース名。
+        value: 環境変数の値。
+        expected: 期待値または例外型。
+    Returns:
+        なし。
+    """
+    if expected is ValueError:
+        with pytest.raises(ValueError, match="VIDEO_PLAYBACK_FPS"):
+            io_main.parse_video_playback_fps(value)
+    else:
+        assert io_main.parse_video_playback_fps(value) == expected, case
+
+
+capture_fps_cases = [
+    ("動画に指定した FPS を使用", "video.mp4", 10.0, 100),
+    ("動画の未指定時は入力 FPS", "video.mp4", None, 40),
+    ("カメラには動画の FPS 指定を適用しない", 0, 10.0, 40),
+]
+
+
+main_fps_cases = [
+    ("正の値を動画再生に渡す", "10", 0, 10.0),
+    ("無効値で設定エラー", "0", 2, None),
+]
+
+
+@pytest.mark.parametrize("case,value,exit_code,expected_fps", main_fps_cases, ids=[c[0] for c in main_fps_cases])
+def test_main_video_playback_fps(
+    case: str, value: str, exit_code: int, expected_fps: float | None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """環境変数から再生 FPS が適用されることを確認する。
+
+    Args:
+        case: ケース名。
+        value: 環境変数の値。
+        exit_code: 期待する終了コード。
+        expected_fps: Capture に渡す FPS。
+        monkeypatch: 環境と入出力の差し替え。
+    Returns:
+        なし。
+    """
+    monkeypatch.setenv("INPUT_SOURCE", "video")
+    monkeypatch.setenv("VIDEO_PATH", "video.mp4")
+    monkeypatch.setenv("VIDEO_PLAYBACK_FPS", value)
+    monkeypatch.setenv("ZENOH_LISTEN", "")
+    monkeypatch.setenv("ZENOH_CONNECT", "")
+    run = Mock()
+    monkeypatch.setattr(io_main, "run_capture", run)
+    assert io_main.main() == exit_code, case
+    if exit_code == 0:
+        assert run.call_args.args[-1] == expected_fps, case
+    else:
+        run.assert_not_called()
+
+
+@pytest.mark.parametrize("case,source,override,delay", capture_fps_cases, ids=[c[0] for c in capture_fps_cases])
+def test_run_capture_uses_video_playback_fps(
+    case: str, source: str | int, override: float | None, delay: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """動画だけに指定した再生 FPS を適用する。
+
+    Args:
+        case: ケース名。
+        source: 動画パスまたはカメラ番号。
+        override: 指定する FPS。
+        delay: 期待するフレーム間隔。
+        monkeypatch: OpenCV と表示の差し替え。
+    Returns:
+        なし。
+    """
+    capture = FakeCapture(opened=True, fps=25.0, frames=[])
+    fake_cv2 = FakeOpenCv(capture, [])
+    display = Mock()
+    monkeypatch.setattr(io_main, "cv2", fake_cv2)
+    monkeypatch.setattr(io_main, "display_frames", display)
+    io_main.run_capture(source, playback_fps=override)
+    assert display.call_args.args[1] == delay, case
+
+
 @pytest.mark.parametrize("case,fps,expected_delay_ms", fps_cases, ids=[case[0] for case in fps_cases])
 def test_get_frame_delay_ms(case: str, fps: float, expected_delay_ms: int) -> None:
     """有効・無効なFPSから表示待機時間を計算する。
@@ -405,20 +503,31 @@ def test_main_closes_publishers_after_capture(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv(io_main.EnvironmentVariable.ZENOH_CONNECT, "")
     zenoh_publisher = MagicMock()
     frame_publisher = MagicMock()
+    reader = Mock()
     events = Mock()
     events.attach_mock(zenoh_publisher, "zenoh")
     events.attach_mock(frame_publisher, "frame")
+    events.attach_mock(reader, "reader")
     events.attach_mock(Mock(), "capture")
     monkeypatch.setattr(io_main, "ZenohFramePublisher", Mock(return_value=zenoh_publisher))
     monkeypatch.setattr(io_main, "AnnotatedFramePublisher", Mock(return_value=frame_publisher))
+    monkeypatch.setattr(io_main, "TrackingResultReader", Mock(return_value=reader))
     monkeypatch.setattr(io_main, "run_capture", events.capture)
 
     assert io_main.main() == io_main.ExitCode.SUCCESS
-    assert events.mock_calls[-3:] == [
-        call.capture("video.mp4", frame_publisher.__enter__.return_value, None),
-        call.frame.__exit__(frame_publisher, None, None, None),
-        call.zenoh.__exit__(zenoh_publisher, None, None, None),
-    ]
+    args = events.capture.call_args.args
+    assert args[:3] == ("video.mp4", frame_publisher.__enter__.return_value, None)
+    assert isinstance(args[3], io_main.TrackingDisplay)
+    reader.start.assert_called_once_with()
+    reader.close.assert_called_once_with()
+    frame_publisher.__exit__.assert_called_once_with(frame_publisher, None, None, None)
+    zenoh_publisher.__exit__.assert_called_once_with(zenoh_publisher, None, None, None)
+    assert events.mock_calls.index(call.frame.__exit__(frame_publisher, None, None, None)) < events.mock_calls.index(
+        call.zenoh.__exit__(zenoh_publisher, None, None, None)
+    )
+    assert events.mock_calls.index(call.reader.close()) < events.mock_calls.index(
+        call.zenoh.__exit__(zenoh_publisher, None, None, None)
+    )
 
 
 def test_main_keeps_capture_running_when_zenoh_startup_fails(

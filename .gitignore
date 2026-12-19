@@ -27,3 +27,7 @@ htmlcov/
 coverage.xml
 
 .worktrees/
+
+# Local data and generated output
+/data/*
+!/data/.gitkeep

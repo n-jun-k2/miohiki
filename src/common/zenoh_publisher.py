@@ -9,19 +9,21 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import NotRequired, Protocol, TypedDict
 
 import zenoh
 
-from io_env.annotated_publisher import PublishedFrame, SourceTime
-from io_env.bbox import validate_bbox_for_frame
-from io_env.enums.zenoh_publisher import (
+from common.frame import PublishedFrame, SourceTime
+from common.zenoh_config import make_config
+from common.bbox import validate_bbox_for_frame
+from common.zenoh_enums import (
     AnnotatedFrameKey,
     FrameEncoding,
     FrameIdentity,
+    InitialBboxKey,
     OverlayProfile,
     PathAction,
     PathService,
@@ -97,6 +99,28 @@ class PublisherEntity(Protocol):
 class ZenohSession(Protocol):
     """Zenoh Sessionの利用する最小操作。"""
 
+    def put(self, key_expr: str, payload: bytes) -> object:
+        """指定キーへデータを配信する。
+
+        Args:
+            key_expr: 配信先。
+            payload: 配信するバイト列。
+        Returns:
+            Zenoh の送信結果。
+        """
+        ...
+
+    def get(self, key_expr: str, *, timeout: float) -> Iterable[zenoh.Reply]:
+        """指定キーの現在値を問い合わせる。
+
+        Args:
+            key_expr: 問い合わせ先。
+            timeout: 応答を待つ最大秒数。
+        Returns:
+            応答を反復できるハンドラー。
+        """
+        ...
+
     def declare_publisher(self, key_expr: str, *, encoding: str) -> PublisherEntity:
         """keyへPublisherを一度だけ宣言する。
 
@@ -120,6 +144,17 @@ class ZenohSession(Protocol):
         """
         ...
 
+    def declare_subscriber(self, key_expr: str, handler: object = None) -> object:
+        """指定キーの購読を開始する。
+
+        Args:
+            key_expr: 購読するキー式。
+            handler: 受信キューの設定。
+        Returns:
+            宣言した購読者。
+        """
+        ...
+
 
 @dataclass(frozen=True)
 class FramePublisherSettings:
@@ -134,6 +169,8 @@ class FramePublisherSettings:
     connect_endpoint: str = ""
     listen_endpoint: str = ""
     overlay_profile: OverlayProfile = OverlayProfile.BBOX_AND_TRACK_ID
+    initial_bbox_key: str = InitialBboxKey.PREFIX
+    frame_key: str = AnnotatedFrameKey.PREFIX
 
 
 def is_valid_identifier(identifier: str) -> bool:
@@ -175,7 +212,7 @@ def build_frame_key(settings: FramePublisherSettings, session_id: str) -> str:
         raise ValueError("publisher_session_idはUUIDv4で指定してください")
 
     return (
-        f"{AnnotatedFrameKey.PREFIX}/{settings.io_env_id}/"
+        f"{settings.frame_key}/{settings.io_env_id}/"
         f"{settings.camera_id}/{session_id}"
     )
 
@@ -211,24 +248,10 @@ def make_zenoh_config(settings: FramePublisherSettings) -> zenoh.Config:
         設定を有効にするが、この設定だけでは実際に共有メモリが使われたことを
         確認できない。利用には Zenoh と実行環境の対応も必要。
     """
-    config = zenoh.Config()
-    config.insert_json5("mode", '"peer"')
-    config.insert_json5("scouting/multicast/enabled", "false")
-    config.insert_json5("scouting/gossip/enabled", "false")
-    config.insert_json5("transport/shared_memory/enabled", "true")
-    config.insert_json5(
-        "transport/shared_memory/transport_optimization/enabled",
-        "true",
+    return make_config(
+        connect_endpoint=settings.connect_endpoint,
+        listen_endpoint=settings.listen_endpoint,
     )
-    if settings.listen_endpoint:
-        config.insert_json5(
-            "listen/endpoints", json.dumps([settings.listen_endpoint])
-        )
-    if settings.connect_endpoint:
-        config.insert_json5(
-            "connect/endpoints", json.dumps([settings.connect_endpoint])
-        )
-    return config
 
 
 def build_path_event(timestamp: datetime) -> PathEvent:
@@ -490,6 +513,32 @@ class ZenohFramePublisher:
         """
         return self._key
 
+    def declare_result_subscriber(self) -> object:
+        """フレーム配信と同じセッションで追跡結果を購読する。
+
+        Args:
+            なし。
+        Returns:
+            追跡結果の購読者。
+        """
+        from common.zenoh_results import ResultFormat, ResultSetting
+
+        result_key = f"{ResultFormat.PREFIX}/{'/'.join(self._key.split('/')[-3:])}"
+        return self._session.declare_subscriber(
+            result_key, zenoh.handlers.RingChannel(ResultSetting.SUBSCRIBER_QUEUE_CAPACITY)
+        )
+
+    def query_results(self, key: str, timeout: float) -> Iterable[zenoh.Reply]:
+        """同じセッションで追跡結果の現在値を問い合わせる。
+
+        Args:
+            key: 結果を読み取る Zenoh キー。
+            timeout: 応答を待つ最大秒数。
+        Returns:
+            Zenoh の応答を受け取るハンドラー。
+        """
+        return self._session.get(key, timeout=timeout)
+
     @property
     def session_id(self) -> str:
         """この Publisher インスタンスの UUIDv4 を返す。
@@ -531,6 +580,9 @@ class ZenohFramePublisher:
             encoding=FrameEncoding.JPEG,
             attachment=attachment,
         )
+        if frame.initial_bbox is not None and self._settings.initial_bbox_key:
+            bbox_key = f"{self._settings.initial_bbox_key}/{'/'.join(self._key.split('/')[-3:])}"
+            self._session.put(bbox_key, json.dumps(list(frame.initial_bbox)).encode())
 
     def close(self) -> None:
         """Publisher を解除してからセッションを閉じる。

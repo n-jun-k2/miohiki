@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from io_env.annotated_publisher import PublishedFrame, UnknownSourceTime
-from io_env.zenoh_publisher import FramePublisherSettings, ZenohFramePublisher
+from common.zenoh_publisher import FramePublisherSettings, ZenohFramePublisher
 
 
 class PublisherSetting(IntEnum):
