@@ -16,6 +16,7 @@ class FrameTiming(IntEnum):
     MILLISECONDS_PER_SECOND = 1000
     FALLBACK_FPS = 30
     FALLBACK_DELAY_MS = 33
+    MAXIMUM_DELAY_MS = 2_147_483_647
 
 
 class CameraSetting(IntEnum):
@@ -51,6 +52,7 @@ class EnvironmentVariable(StrEnum):
 
     INPUT_SOURCE = "INPUT_SOURCE"
     VIDEO_PATH = "VIDEO_PATH"
+    VIDEO_PLAYBACK_FPS = "VIDEO_PLAYBACK_FPS"
     CAMERA_ID = "CAMERA_ID"
     ZENOH_LISTEN = "ZENOH_LISTEN"
     ZENOH_CONNECT = "ZENOH_CONNECT"

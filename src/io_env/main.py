@@ -12,13 +12,14 @@ import cv2
 
 from common.logging_config import configure_logging
 from io_env.annotated_publisher import AnnotatedFramePublisher, UnknownSourceTime
-from io_env.bbox import (
+from common.bbox import (
     BoundingBox,
     create_center_bbox,
     parse_bbox_input,
     validate_bbox_for_frame,
 )
 from common.cv_helper import open_video_capture, read_frames
+from common.zenoh_enums import AnnotatedFrameKey, InitialBboxKey
 from io_env.enums.capture import (
     CameraSetting,
     DisplayKey,
@@ -28,15 +29,39 @@ from io_env.enums.capture import (
     InputSource,
     WindowName,
 )
-from io_env.zenoh_publisher import (
+from common.zenoh_publisher import (
     FrameIdentity,
     FramePublisherSettings,
     OverlayProfile,
     ZenohFramePublisher,
 )
+from io_env.tracking_display import TrackingDisplay
+from io_env.tracking_results import TrackingResultReader
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+def parse_video_playback_fps(value: str) -> float | None:
+    """動画の再生 FPS 設定を解析する。
+
+    Args:
+        value: 任意の再生 FPS の文字列。
+    Returns:
+        指定された FPS。空文字の場合は None。
+    Raises:
+        ValueError: 数値でない、有効範囲外、または有限でない場合。
+    """
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        fps = float(text)
+    except ValueError as error:
+        raise ValueError("VIDEO_PLAYBACK_FPSは正の有限数で指定してください") from error
+    if not math.isfinite(fps) or fps < FrameTiming.MILLISECONDS_PER_SECOND / FrameTiming.MAXIMUM_DELAY_MS:
+        raise ValueError("VIDEO_PLAYBACK_FPSは表示可能な正の有限数で指定してください")
+    return fps
 
 
 def get_frame_delay_ms(fps: float) -> int:
@@ -83,6 +108,7 @@ def display_frames(
     frame_delay_ms: int,
     frame_publisher: AnnotatedFramePublisher | None = None,
     bbox_input: BoundingBox | None = None,
+    tracking_display: TrackingDisplay | None = None,
 ) -> None:
     """Captureからフレームを読み、ウィンドウに表示する。
 
@@ -91,6 +117,7 @@ def display_frames(
         frame_delay_ms: フレーム間の待機時間（ミリ秒）。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
         bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
+        tracking_display: 最新の追跡結果を表示する描画器。
 
     Returns:
         なし。
@@ -108,7 +135,8 @@ def display_frames(
                 source_time=UnknownSourceTime(kind="unknown"),
                 initial_bbox=fixed_bbox,
             )
-        cv2.imshow(WindowName.IO_ENV, frame)
+        display_frame = tracking_display.update(frame) if tracking_display is not None else frame
+        cv2.imshow(WindowName.IO_ENV, display_frame)
         elapsed_ms = (
             (time.perf_counter() - frame_started_at)
             * FrameTiming.MILLISECONDS_PER_SECOND
@@ -123,6 +151,8 @@ def run_capture(
     input_source: str | int,
     frame_publisher: AnnotatedFramePublisher | None = None,
     bbox_input: BoundingBox | None = None,
+    tracking_display: TrackingDisplay | None = None,
+    playback_fps: float | None = None,
 ) -> None:
     """動画またはカメラのCaptureを開き、FPSに合わせて表示する。
 
@@ -130,6 +160,8 @@ def run_capture(
         input_source: 動画ファイルのパス、またはOpenCVのカメラID。
         frame_publisher: 指定時は取得画像をZenohへ送るPublisher。
         bbox_input: 指定した固定BBOX。省略時は最初のフレーム中央を使う。
+        tracking_display: 指定時は追跡結果を表示する。
+        playback_fps: 動画の再生 FPS。未指定時とカメラでは入力の FPS を使用する。
 
     Returns:
         なし。
@@ -139,13 +171,17 @@ def run_capture(
     """
     try:
         with open_video_capture(input_source, cv2.VideoCapture) as capture:
-            fps = capture.get(cv2.CAP_PROP_FPS)
+            if isinstance(input_source, str) and playback_fps is not None:
+                fps = playback_fps
+            else:
+                fps = capture.get(cv2.CAP_PROP_FPS)
             frame_delay_ms = get_frame_delay_ms(fps)
             display_frames(
                 capture,
                 frame_delay_ms,
                 frame_publisher,
                 bbox_input,
+                tracking_display,
             )
     finally:
         cv2.destroyAllWindows()
@@ -200,7 +236,7 @@ def start_frame_publisher(
     input_source: str | int,
     listen_endpoint: str,
     connect_endpoint: str,
-) -> AnnotatedFramePublisher | None:
+) -> tuple[AnnotatedFramePublisher | None, TrackingDisplay | None]:
     """設定されていれば Publisher を開始し、終了処理を登録する。
 
     Args:
@@ -210,10 +246,10 @@ def start_frame_publisher(
         connect_endpoint: Zenoh の接続先。
 
     Returns:
-        開始した Publisher。未設定または開始失敗時は None。
+        開始した Publisher と追跡表示器。未設定または開始失敗時は (None, None)。
     """
     if not listen_endpoint and not connect_endpoint:
-        return None
+        return None, None
 
     camera_id = str(input_source) if isinstance(input_source, int) else FrameIdentity.VIDEO
     settings = FramePublisherSettings(
@@ -222,13 +258,20 @@ def start_frame_publisher(
         connect_endpoint=connect_endpoint,
         listen_endpoint=listen_endpoint,
         overlay_profile=OverlayProfile.RAW_FRAME,
+        initial_bbox_key=os.environ.get("INITIAL_BBOX_KEY", InitialBboxKey.PREFIX),
+        frame_key=os.environ.get("FRAME_KEY", AnnotatedFrameKey.PREFIX),
     )
     try:
         zenoh_publisher = stack.enter_context(ZenohFramePublisher(settings))
-        return stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
+        reader = TrackingResultReader(zenoh_publisher.key, zenoh_publisher.query_results)
+        reader.start()
+        stack.callback(reader.close)
+        display = TrackingDisplay(zenoh_publisher.key, reader)
+        publisher = stack.enter_context(AnnotatedFramePublisher(publisher=zenoh_publisher))
+        return publisher, display
     except Exception:
         LOGGER.exception("Zenoh Publisherを開始できないため、画像取得だけ続けます")
-        return None
+        return None, None
 
 
 def main() -> int:
@@ -255,19 +298,22 @@ def main() -> int:
             os.environ.get(EnvironmentVariable.BBOX_WIDTH, ""),
             os.environ.get(EnvironmentVariable.BBOX_HEIGHT, ""),
         )
+        playback_fps = parse_video_playback_fps(
+            os.environ.get(EnvironmentVariable.VIDEO_PLAYBACK_FPS, "")
+        )
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION
 
     try:
         with ExitStack() as stack:
-            frame_publisher = start_frame_publisher(
+            frame_publisher, tracking_display = start_frame_publisher(
                 stack,
                 input_source,
                 os.environ.get(EnvironmentVariable.ZENOH_LISTEN, ""),
                 os.environ.get(EnvironmentVariable.ZENOH_CONNECT, ""),
             )
-            run_capture(input_source, frame_publisher, bbox_input)
+            run_capture(input_source, frame_publisher, bbox_input, tracking_display, playback_fps)
     except ValueError as error:
         LOGGER.error("%s", error)
         return ExitCode.INVALID_CONFIGURATION

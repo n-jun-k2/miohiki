@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from datetime import datetime, timezone
+from dataclasses import replace
 from typing import Protocol
 from unittest.mock import Mock
 
@@ -20,8 +21,8 @@ from io_env.annotated_publisher import (
     PublishedFrame,
     UnknownSourceTime,
 )
-from io_env.bbox import parse_bbox_input
-from io_env.zenoh_publisher import (
+from common.bbox import parse_bbox_input
+from common.zenoh_publisher import (
     FramePublisherSettings,
     OverlayProfile,
     ZenohFramePublisher,
@@ -56,7 +57,19 @@ class MemorySession:
         """共有するPublisher entityを保存する。"""
         self.entity = entity
         self.declared_keys: list[str] = []
+        self.bbox_puts: list[tuple[str, bytes]] = []
         self.closed = False
+
+    def put(self, key: str, payload: bytes) -> None:
+        """専用入力先への配信を記録する。
+
+        Args:
+            key: 配信先。
+            payload: BBOX の JSON。
+        Returns:
+            なし。
+        """
+        self.bbox_puts.append((key, payload))
 
     def declare_publisher(self, key_expr: str, *, encoding: str) -> MemoryEntity:
         """keyを記録してPublisher entityを返す。"""
@@ -171,20 +184,54 @@ class ZenohModule(Protocol):
 
 
 settings = FramePublisherSettings(io_env_id="io-a", camera_id="cam-1")
+
+
+def test_custom_frame_prefix() -> None:
+    """指定した接頭辞に配信元識別子を付ける。
+
+    Args:
+        なし。
+    Returns:
+        なし。
+    """
+    configured = replace(settings, frame_key="custom/frames")
+    assert build_frame_key(configured, session_id) == f"custom/frames/io-a/cam-1/{session_id}"
 session_id = "123e4567-e89b-42d3-a456-426614174000"
 event_time = datetime(2026, 12, 9, 1, 2, 3, 456000, tzinfo=timezone.utc)
 
+
+def test_subscribe_only_latest_result_for_same_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    """自分の配信元に対応する結果キーを購読する。
+
+    Args:
+        monkeypatch: Zenoh セッションの差し替え。
+    Returns:
+        なし。
+    """
+    session = Mock()
+    monkeypatch.setattr("common.zenoh_publisher.zenoh.open", lambda config: session)
+    publisher = ZenohFramePublisher(settings, session_id_factory=lambda: session_id)
+    try:
+        publisher.declare_result_subscriber()
+        key, handler = session.declare_subscriber.call_args.args
+        assert key == f"miohiki/track-env/results/v1/lightfc/io-a/cam-1/{session_id}"
+        assert type(handler).__name__ == "RingChannel"
+    finally:
+        publisher.close()
+
 bbox_delivery_cases = [
-    ("中央の既定BBOX", ("", "", "", ""), {"x_px": 6, "y_px": 3, "width_px": 4, "height_px": 2}),
-    ("環境変数で指定したBBOX", ("1", "2", "4", "3"), {"x_px": 1, "y_px": 2, "width_px": 4, "height_px": 3}),
+    ("中央の既定BBOX", ("", "", "", ""), {"x_px": 6, "y_px": 3, "width_px": 4, "height_px": 2}, "miohiki/io-env/initial-bbox/v1"),
+    ("指定先にBBOXを配信", ("1", "2", "4", "3"), {"x_px": 1, "y_px": 2, "width_px": 4, "height_px": 3}, "custom/bbox"),
+    ("入力先が空ならBBOXを配信しない", ("1", "2", "4", "3"), {"x_px": 1, "y_px": 2, "width_px": 4, "height_px": 3}, ""),
 ]
 
 
-@pytest.mark.parametrize("case,values,expected", bbox_delivery_cases, ids=[c[0] for c in bbox_delivery_cases])
+@pytest.mark.parametrize("case,values,expected,prefix", bbox_delivery_cases, ids=[c[0] for c in bbox_delivery_cases])
 def test_frame_and_initial_bbox_are_published_together(
     case: str,
     values: tuple[str, str, str, str],
     expected: dict[str, int],
+    prefix: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """入力画像と選択した初期 BBOX を同じ Sample に渡す。
@@ -193,6 +240,7 @@ def test_frame_and_initial_bbox_are_published_together(
         case: ケース名。
         values: BBOX 設定の入力文字列。
         expected: 送信する BBOX の期待値。
+        prefix: 初期 BBOX の配信先。
         monkeypatch: Zenoh と画面表示の代替に使う fixture。
 
     Returns:
@@ -217,7 +265,8 @@ def test_frame_and_initial_bbox_are_published_together(
         received.set()
 
     entity.put = record_put
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(MemorySession(entity)))
+    session = MemorySession(entity)
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(session))
     display = Mock()
     display.waitKey.return_value = -1
     monkeypatch.setattr(io_main, "cv2", display)
@@ -225,7 +274,7 @@ def test_frame_and_initial_bbox_are_published_together(
     capture = Mock()
     capture.read.side_effect = [(True, image), (False, None)]
 
-    with ZenohFramePublisher(settings, clock=lambda: event_time, session_id_factory=lambda: session_id) as zenoh_publisher:
+    with ZenohFramePublisher(replace(settings, initial_bbox_key=prefix), clock=lambda: event_time, session_id_factory=lambda: session_id) as zenoh_publisher:
         with AnnotatedFramePublisher(publisher=zenoh_publisher) as frame_publisher:
             io_main.display_frames(capture, 1, frame_publisher, parse_bbox_input(*values))
             assert received.wait(timeout=2), case
@@ -237,6 +286,13 @@ def test_frame_and_initial_bbox_are_published_together(
     assert encoding == "image/jpeg", case
     metadata = json.loads(attachment)
     assert metadata["initial_bbox"] == expected, case
+    if prefix:
+        assert len(session.bbox_puts) == 1, case
+        bbox_key, bbox_payload = session.bbox_puts[0]
+        assert bbox_key == f"{prefix}/io-a/cam-1/{session_id}", case
+        assert json.loads(bbox_payload) == list(expected.values()), case
+    else:
+        assert session.bbox_puts == [], case
     assert metadata["frame_seq"] == 0, case
     assert metadata["publisher_session_id"] == session_id, case
     assert (metadata["io_env_id"], metadata["camera_id"]) == ("io-a", "cam-1"), case
@@ -478,7 +534,7 @@ def test_publisher_reuses_session_and_sends_payload_with_attachment(
             """同じSessionを返す。"""
             return session
 
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub())
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub())
     publisher = ZenohFramePublisher(
         settings,
         clock=lambda: event_time,
@@ -521,7 +577,7 @@ def test_declare_failure_closes_session_and_preserves_original_error(
     """
     entity = MemoryEntity()
     session = FailingDeclareSession(entity)
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(session))
 
     with pytest.raises(RuntimeError, match="declare failed"):
         ZenohFramePublisher(settings)
@@ -548,7 +604,7 @@ def test_undeclare_failure_closes_session_and_close_is_idempotent(
     """
     entity = FailingUndeclareEntity()
     session = MemorySession(entity)
-    monkeypatch.setattr("io_env.zenoh_publisher.zenoh", ZenohStub(session))
+    monkeypatch.setattr("common.zenoh_publisher.zenoh", ZenohStub(session))
     publisher = ZenohFramePublisher(settings)
 
     with pytest.raises(RuntimeError, match="undeclare failed"):

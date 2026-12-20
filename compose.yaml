@@ -1,4 +1,22 @@
 services:
+  lightfc:
+    x-description: "LightFC の GPU 対応実行環境"
+    profiles: ["lightfc"]
+    build:
+      context: .
+      dockerfile: docker/lightfc/Dockerfile
+    init: true
+    gpus: all
+    ipc: service:io-env
+    environment:
+      ZENOH_CONNECT: ${ZENOH_CONNECT:-tcp/io-env:7447}
+      ZENOH_LISTEN: ${LIGHTFC_ZENOH_LISTEN:-}
+      INITIAL_BBOX_KEY: ${INITIAL_BBOX_KEY-miohiki/io-env/initial-bbox/v1}
+      FRAME_KEY: ${FRAME_KEY:-miohiki/io-env/annotated-frames/v1}
+    volumes:
+      - ./data:/data:ro
+      - ./data/output:/output
+
   io-env:
     x-description: "動画またはカメラの映像を取得・表示し、Zenoh で配信するサービス"
     build:
@@ -8,11 +26,14 @@ services:
     environment:
       INPUT_SOURCE: ${INPUT_SOURCE:-video}
       VIDEO_PATH: ${VIDEO_PATH:-/data/video.mp4}
+      VIDEO_PLAYBACK_FPS: ${VIDEO_PLAYBACK_FPS:-}
       CAMERA_ID: ${CAMERA_ID:-0}
       BBOX_X: ${BBOX_X:-}
       BBOX_Y: ${BBOX_Y:-}
       BBOX_WIDTH: ${BBOX_WIDTH:-}
       BBOX_HEIGHT: ${BBOX_HEIGHT:-}
+      INITIAL_BBOX_KEY: ${INITIAL_BBOX_KEY-miohiki/io-env/initial-bbox/v1}
+      FRAME_KEY: ${FRAME_KEY:-miohiki/io-env/annotated-frames/v1}
       DISPLAY: ${DISPLAY:-:0}
       ZENOH_LISTEN: ${ZENOH_LISTEN:-tcp/0.0.0.0:7447}
     ipc: shareable
