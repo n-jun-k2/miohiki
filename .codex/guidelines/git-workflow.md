@@ -1,6 +1,6 @@
 # Git・GitHub 開発ワークフロー
 
-GitHub CLI による認証確認と GitHub への通信を伴う Git・GitHub 操作は、サンドボックス外の承認済み実行経路で行う。操作前に実際に使う認証方式とアカウントを確認し、ユーザーが指定したアカウントを使用する。実行環境が承認を求める場合はその確認に従い、拒否された操作は行わない。
+すべての Git と GitHub CLI コマンド（ローカル読み取りを含む）は、`docker/dev-tools/run.sh` を通じて `miohiki-dev-tools:1` コンテナ内で実行する。ホストの `git` / `gh` による代替はしない。Windows 上の Codex は、サンドボックス外の承認済み経路から WSL2 経由で runner を起動する。操作前にコンテナ内の `gh auth status` で実際に使う認証方式とアカウントを確認し、ユーザー指定アカウントを使う。GitHub HTTPS リモートの認証には runner が設定する GitHub CLI credential helper を使う。runner、イメージ、Docker/WSL が利用できない場合は Git/GitHub 操作を止め、ホスト実行へ切り替えずに状況と再開条件を報告する。実行環境が承認を求める場合はその確認に従い、拒否された操作は行わない。
 
 GitHub Issue をタスク定義の正本とし、関連 Issue を確認して重複を避ける。タスクは Goal、Context Pointers、Constraints、Done When の4項目で定義する。目的・範囲の変更はユーザー承認後に Issue を更新し、Done When は検証に基づく達成分のみ更新する。ユーザーの指示する範囲を優先する。
 

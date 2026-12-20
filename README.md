@@ -47,6 +47,12 @@ WSL2ではWSLgが提供するX11を使います。ComposeはWSLの `/tmp/.X11-un
 
 動画を再生するにはリポジトリのルートで実行します。動画のFPSに合わせてフレームを表示し、動画末尾で正常終了します。ウィンドウで `q` を押すと再生を終了します。動画を開けない場合はエラーを出して終了コード1、`VIDEO_PATH` が空の場合は終了コード2で終了します。
 
+動画の再生速度は `VIDEO_PLAYBACK_FPS` に正の有限 FPS を指定して変更できます。未指定時は動画の FPS を使用します。例えば、確認用に 10 FPS で再生する場合は次のように指定します。カメラ入力には適用しません。処理が追いつかない場合は指定 FPS より遅くなります。
+
+```bash
+VIDEO_PLAYBACK_FPS=10 VIDEO_PATH=/data/video.mp4 docker compose run --rm io-env
+```
+
 初期BBOXは、最初に取得したフレームの中央に幅・高さ各25%で置き、動画の間は同じピクセル座標で固定します。必要なら `BBOX_X`、`BBOX_Y`、`BBOX_WIDTH`、`BBOX_HEIGHT` をすべて整数ピクセルで指定できます。4項目を一部だけ指定した場合や、フレーム外にはみ出す場合は設定エラーになります。
 
 ```bash
@@ -123,7 +129,8 @@ INPUT_SOURCE=camera CAMERA_ID=0 docker compose up --build io-env io-env-viewer
 
 現行IO_ENVのCapture画像はrawとして送信します。実カメラからの実ウィンドウ表示は未確認です。
 
-`io_env.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法、指定BBOXと、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
+`common.zenoh_publisher.ZenohFramePublisher` はZenoh 1.10.2のSessionとstream Publisherを再利用し、JPEG payloadとUTF-8 JSON attachmentを同一Sampleで送ります。attachmentには契約のstream identity、連番、domain付きsource_time、寸法、指定BBOXと、`{"service":"io_env","action":"publish","at":"...Z"}` のpath要素を格納します。`at`は送信API呼び出し直前のUTC時刻、source_timeは入力元が提供する時刻です。未知の場合は `{"kind":"unknown"}` とし、capture時刻を捏造しません。pathの最大イベント数は32、compact JSONは5 KiBを上限とし、超過時は送信を拒否します。
+Zenoh の接続設定、画像 Sample の形式と検証、追跡結果の SHM 配信は `src/common/` に置き、IO_ENV と LightFC の両イメージから利用します。BBOX の入力・初期位置の生成・フレーム境界検証も `src/common/bbox.py` に集約しています。
 
 接続先は `FramePublisherSettings` の `connect_endpoint` と `listen_endpoint` で指定できます。両方を空にするとZenoh peerのlisten endpointは自動設定に任されます。Publisherは `close()` または `with` で解放してください。IO_ENV依存には `eclipse-zenoh==1.10.2` を追加しています。
 
@@ -235,7 +242,6 @@ research-agent-skills:experimental-design を使って、追跡精度と処理�
 ## 記録と成果物
 
 報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
-
 ## Docker 開発ツール
 
 WSL 上で Docker Engine を使い、Git と GitHub CLI を含むイメージをビルドします。ベースイメージと両ツールのバージョンは `docker/dev-tools/Dockerfile` で固定しています。
@@ -250,8 +256,49 @@ docker build -t miohiki-dev-tools:1 docker/dev-tools
 
 `run.sh` は指定したコマンドを非対話で実行し、引数がない場合は使い方を表示します。既定ではこのリポジトリを `/workspace` に、ホストの `${GH_CONFIG_DIR:-$HOME/.config/gh}` を `/github-auth` に読み取り専用でマウントします。GitHub CLI の認証情報はイメージに含めません。実行前に使用アカウントを確認してください。別の場所を指定する例は次のとおりです。
 
+GitHub の HTTPS リモートに対する Git 操作は、コンテナ内で GitHub CLI の credential helper を使って認証します。
+
 認証は設定ディレクトリ内に保存された資格情報で確認しています。ホストの OS キーリングに保存した資格情報は、そのディレクトリだけのマウントでは利用できません。また、Alpine のパッケージ配布状況や間接依存は更新されるため、将来の再ビルドや完全に同一の成果物は保証されません。
 
 ```bash
 ./docker/dev-tools/run.sh --repo /path/to/repository --gh-config /path/to/gh-config -- git status
 ```
+## LightFC の GPU 実行環境
+
+Issue #64 の準備として、公式 [LightFC](https://github.com/LiYunfengLYF/LightFC) をイメージのビルド中に固定コミット `97dc3405ec8e8c5ad3d3ad95cae7f12e4f17b5b0` で取得します。公式リポジトリは MIT ライセンスです。CUDA 12.8 対応の PyTorch 2.7.1 イメージ（公式推奨の PyTorch 1.13 とは異なり、公式の学習済み重みによる検証は未実施）を使用します。NVIDIA GPU、対応ドライバー、Docker Engine の NVIDIA GPU 対応が必要です。
+
+```bash
+docker compose build lightfc
+docker compose run --rm lightfc python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available())'
+docker compose up -d lightfc
+```
+
+現在のサービスは環境準備用で、起動後は待機します。自動起動する追跡処理と Zenoh 通信は含まれません。ビルド時に `docker/lightfc/download_checkpoints.sh` で LightFC と LightFC-vit の学習済み重みを取得して `/opt/LightFC/checkpoints` に展開します。ビルドにはネットワーク接続が必要です。[公式リポジトリ](https://github.com/LiYunfengLYF/LightFC)で利用条件を確認してください。
+
+追跡サンプルでは `data/` に動画を配置し、動画と展開された公式 LightFC-vit の重みのコンテナ内パス、先頭フレームの初期 BBOX（x、y、幅、高さ、ピクセル）、出力動画を指定します。JSON Lines 形式でフレーム番号と BBOX を標準出力へ出し、BBOX を描画した MP4 を保存します。`/output` は `data/output/` に対応します。既存の出力ファイルは上書きしません。
+
+```bash
+docker compose run --rm lightfc python /app/track_env/lightfc/sample.py \
+  --video /data/video.mp4 --checkpoint /opt/LightFC/checkpoints/output/checkpoints/train/lightfc/baseline_v1_release_backbone_tinyvit/lightfc_ep0400.pth.tar --bbox 100 100 80 80 --output /output/tracked.mp4
+```
+
+上流にある PyTorch 旧内部 API の参照は、イメージ内で Python の文字列型に置き換えています。Python パッケージは `src/track_env/lightfc/pyproject.toml` と `uv.lock` を使って `uv` でベースイメージの Python に導入し、新しい仮想環境は作成しません。
+
+IO_ENV が専用の Zenoh キーに配信する初期 BBOX で LightFC を初期化し、フレームを追跡するには、IO_ENV の表示環境と動画を用意してから次を実行します。IO_ENV の初期 BBOX は前述の `BBOX_X` 等で指定できます。
+
+```bash
+VIDEO_PATH=/data/video.mp4 docker compose up -d io-env
+docker compose run --rm --no-deps lightfc python -u -m track_env.lightfc --count 3
+```
+
+初期 BBOX は `{INITIAL_BBOX_KEY}/{io_env_id}/{camera_id}/{publisher_session_id}` に整数の `[x, y, 幅, 高さ]` として繰り返し配信します。Compose では両サービスに同じ `INITIAL_BBOX_KEY` を設定し、既定の接頭辞は `miohiki/io-env/initial-bbox/v1` です。Track_ENV は接頭辞に `/**` を付けて購読し、`--bbox-key` で購読キー式を直接指定することもできます。接頭辞が空の場合、IO_ENV は BBOX を配信せず、Track_ENV は初期化を待機します。空の BBOX を受信した場合も初期化せず待機します。対応する配信元の BBOX が届いた後のフレームで初期化します。Track_ENV は最新フレームを最大 1 件保持し、処理中の中間フレームを破棄します。IO_ENV は従来どおりフレームを配信します。
+
+画像フレームの接頭辞は両サービス共通の `FRAME_KEY` で指定します。既定値は `miohiki/io-env/annotated-frames/v1` で、IO_ENV はこの後ろに配信元識別子を付け、Track_ENV は接頭辞配下を購読します。別々に起動する場合も両サービスで同じ値を指定してください。
+
+推定 BBOX を JSON Lines 形式で標準出力へ表示します。各行の `key` と `frame_seq` は元フレーム、`event` は `initialized` または `tracked` を示します。`--count` を省略すると Ctrl+C まで待ち受けます。`--checkpoint` で重み、`ZENOH_CONNECT` または `--endpoint` で接続先、`--key` で対象ストリームを変更できます。最初に初期化したストリーム以外と、重複または古いフレームは破棄します。購読前のフレームは受信できず、動画途中から初期化される場合があります。購読中の欠落や遅延、通信断、配信元の再起動時の扱いは未確定です。
+
+Track_ENV は最新の追跡結果を Zenoh SHM バッファに保持し、IO_ENV は自分の Zenoh セッションから別スレッドで現在値を問い合わせます。IO_ENV は取得した結果を最新フレームに描画し、問い合わせに結果がない場合や取得に失敗した場合は保持済みの描画結果を空にします。BBOX が空になった場合、Track_ENV は出力を空にし、初期化を待機します。削除通知は使いません。問い合わせは約 100 ms 間隔で行い、最大 300 ms でタイムアウトするため、出力が空になってから表示に反映されるまで遅延があります。画像と結果のフレーム番号の同期や結果待ちは行わず、異なる時点の BBOX が描画されることがあります。
+
+追跡結果は Zenoh SHM バッファに JSON を格納し、`miohiki/track-env/results/v1/lightfc/{io_env_id}/{camera_id}/{publisher_session_id}` に配信・問い合わせ応答します。`key` は元画像のキー、`frame_seq` はそのフレーム番号、`bbox` は `[x, y, 幅, 高さ]`、`event` は初期化または追跡を表します。結果は Track_ENV のプロセス内で最新 1 件のみ保持され、永続保存されません。SHM が不足した場合は配信エラーで終了します。
+
+同一ホストの直接接続した別コンテナで、受信した追跡結果の `sample.payload.as_shm()` が `None` でないことを確認しました。別ホストへの転送は未検証です。IO_ENV 自身の購読・描画は同一ホストで実動画を用いて確認しました。Zenoh peer を第三者が中継する構成では検証用購読者に結果が届かず、経路は未確定です。LightFC に直接接続する検証では `LIGHTFC_ZENOH_LISTEN=tcp/0.0.0.0:7448` を設定し、接続元から `tcp/lightfc:7448` を使います。

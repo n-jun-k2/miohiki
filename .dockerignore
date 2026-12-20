@@ -2,6 +2,9 @@
 !src/
 !src/**
 !pytest.ini
+!docker/
+!docker/lightfc/
+!docker/lightfc/download_checkpoints.sh
 **/__pycache__/
 **/*.py[cod]
 **/.venv/

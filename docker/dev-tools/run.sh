@@ -37,5 +37,7 @@ exec docker run --rm \
     --mount "type=bind,src=$repo,dst=/workspace" \
     --mount "type=bind,src=$gh_config,dst=/github-auth,readonly" \
     -e HOME=/tmp -e GH_CONFIG_DIR=/github-auth \
-    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace \
+    -e GIT_CONFIG_COUNT=2 \
+    -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace \
+    -e GIT_CONFIG_KEY_1=credential.helper -e 'GIT_CONFIG_VALUE_1=!gh auth git-credential' \
     -w /workspace miohiki-dev-tools:1 "$@"

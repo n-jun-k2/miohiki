@@ -2,7 +2,7 @@
 
 import pytest
 
-from io_env.bbox import create_center_bbox, parse_bbox_input, validate_bbox_for_frame
+from common.bbox import create_center_bbox, parse_bbox_input, validate_bbox_for_frame
 
 
 center_cases = [
