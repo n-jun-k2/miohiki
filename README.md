@@ -242,6 +242,7 @@ research-agent-skills:experimental-design を使って、追跡精度と処理�
 ## 記録と成果物
 
 報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
+
 ## Docker 開発ツール
 
 WSL 上で Docker Engine を使い、Git と GitHub CLI を含むイメージをビルドします。ベースイメージと両ツールのバージョンは `docker/dev-tools/Dockerfile` で固定しています。
@@ -263,6 +264,7 @@ GitHub の HTTPS リモートに対する Git 操作は、コンテナ内で Git
 ```bash
 ./docker/dev-tools/run.sh --repo /path/to/repository --gh-config /path/to/gh-config -- git status
 ```
+
 ## LightFC の GPU 実行環境
 
 Issue #64 の準備として、公式 [LightFC](https://github.com/LiYunfengLYF/LightFC) をイメージのビルド中に固定コミット `97dc3405ec8e8c5ad3d3ad95cae7f12e4f17b5b0` で取得します。公式リポジトリは MIT ライセンスです。CUDA 12.8 対応の PyTorch 2.7.1 イメージ（公式推奨の PyTorch 1.13 とは異なり、公式の学習済み重みによる検証は未実施）を使用します。NVIDIA GPU、対応ドライバー、Docker Engine の NVIDIA GPU 対応が必要です。
