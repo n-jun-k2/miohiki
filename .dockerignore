@@ -5,6 +5,8 @@
 !docker/
 !docker/lightfc/
 !docker/lightfc/download_checkpoints.sh
+!docker/vlm-env/
+!docker/vlm-env/entrypoint.sh
 **/__pycache__/
 **/*.py[cod]
 **/.venv/
