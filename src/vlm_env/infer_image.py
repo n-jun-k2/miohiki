@@ -23,17 +23,28 @@ class DefaultMaxNewTokens(IntEnum):
     VALUE = 256
 
 
+class Quantization(StrEnum):
+    """重みの量子化方式。"""
+
+    NONE = "none"
+    NF4 = "nf4"
+
+
 @dataclass(frozen=True)
 class InferenceResult:
     """画像推論結果と簡易プロファイルを保持する。"""
 
     model_id: str
+    quantization: Quantization
     image_path: str
     image_width: int
     image_height: int
     prompt: str
     model_load_seconds: float
     inference_seconds: float
+    generated_tokens: int
+    gpu_memory_load_allocated_peak_mib: float | None
+    gpu_memory_load_reserved_peak_mib: float | None
     cpu_ram_before_inference_mib: float
     cpu_ram_after_inference_mib: float
     gpu_memory_allocated_peak_mib: float | None
@@ -63,6 +74,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=DefaultMaxNewTokens.VALUE,
         help="最大生成トークン数",
     )
+    parser.add_argument(
+        "--quantization", type=Quantization, choices=list(Quantization),
+        default=Quantization.NONE, help="重みの量子化方式。nf4 はCUDA上で4bit量子化する",
+    )
     parser.add_argument("--output-json", type=Path, help="指定時、結果をJSONファイルにも保存")
     return parser
 
@@ -72,6 +87,7 @@ def run_inference(
     prompt: str,
     model_id: str,
     max_new_tokens: int,
+    quantization: Quantization = Quantization.NONE,
 ) -> InferenceResult:
     """モデルをロードして画像1枚の推論を実行し、計測値と応答を返す。
 
@@ -80,12 +96,13 @@ def run_inference(
         prompt: 画像についてモデルへ渡す指示
         model_id: Hugging Face上のモデルID
         max_new_tokens: 応答に許可する最大生成トークン数
+        quantization: 重みの量子化方式
     Returns: 応答テキストとロード・推論時間、利用可能なメモリ計測値
     """
     import psutil
     import torch
     from PIL import Image
-    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+    from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
 
     if not image_path.is_file():
         raise FileNotFoundError(f"入力画像がありません: {image_path}")
@@ -95,16 +112,35 @@ def run_inference(
     image_width, image_height = image.size
 
     process = psutil.Process()
+    cuda_available = torch.cuda.is_available()
+    quantization_config = None
+    if quantization == Quantization.NF4:
+        if not cuda_available:
+            raise RuntimeError("NF4量子化にはCUDA対応GPUが必要です")
+        quantization_config = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type=Quantization.NF4,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=True,
+        )
+    if cuda_available:
+        torch.cuda.reset_peak_memory_stats()
     load_started_at = time.perf_counter()
     processor = AutoProcessor.from_pretrained(model_id)
     model = Qwen3VLForConditionalGeneration.from_pretrained(
         model_id,
         dtype="auto",
-        device_map="auto",
+        device_map={"": 0} if quantization_config is not None else "auto",
+        quantization_config=quantization_config,
     )
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     model_load_seconds = time.perf_counter() - load_started_at
+    gpu_memory_load_allocated_peak_mib = None
+    gpu_memory_load_reserved_peak_mib = None
+    if cuda_available:
+        gpu_memory_load_allocated_peak_mib = torch.cuda.max_memory_allocated() / (1024**2)
+        gpu_memory_load_reserved_peak_mib = torch.cuda.max_memory_reserved() / (1024**2)
 
     messages = [
         {
@@ -148,12 +184,16 @@ def run_inference(
 
     return InferenceResult(
         model_id=model_id,
+        quantization=quantization,
         image_path=str(image_path),
         image_width=image_width,
         image_height=image_height,
         prompt=prompt,
         model_load_seconds=model_load_seconds,
         inference_seconds=inference_seconds,
+        generated_tokens=generated_ids.shape[1] - prompt_token_count,
+        gpu_memory_load_allocated_peak_mib=gpu_memory_load_allocated_peak_mib,
+        gpu_memory_load_reserved_peak_mib=gpu_memory_load_reserved_peak_mib,
         cpu_ram_before_inference_mib=cpu_ram_before_inference_mib,
         cpu_ram_after_inference_mib=cpu_ram_after_inference_mib,
         gpu_memory_allocated_peak_mib=gpu_memory_allocated_peak_mib,
@@ -181,6 +221,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         prompt=parsed.prompt,
         model_id=parsed.model,
         max_new_tokens=parsed.max_new_tokens,
+        quantization=parsed.quantization,
     )
     serialized_result = json.dumps(asdict(result), ensure_ascii=False, indent=2)
     print(serialized_result)

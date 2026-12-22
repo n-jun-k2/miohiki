@@ -48,4 +48,40 @@ docker compose run --rm --no-deps -T vlm-env \
 > - A herd of bison, with dark brown and grey coats and large, shaggy horns, are gathered on the right side of the image.
 > - The ground is covered in snow, with visible tracks and footprints, and the sunlight casts long shadows.
 
-これはモデルの出力例です。種別や位置を正解データと照合する評価、解像度を変えた比較、量子化した場合の測定は今後の検証項目です。
+これはモデルの出力例です。種別や位置を正解データと照合する評価と、解像度を変えた比較は今後の検証項目です。
+
+## 同じフルHD画像での4bit量子化比較
+
+同じRTX 5080、画像、プロンプト、モデルのリビジョン、最大128生成トークンで、4bitとBF16を別々のプロセスで1回ずつ実行しました。両方とも同じキャッシュ済み重みを使いました。4bitは [bitsandbytes](https://huggingface.co/docs/transformers/v4.57.0/en/quantization/bitsandbytes) 0.49.2のNF4で、二重量子化を有効にし、計算にはBF16を使っています。
+
+再現するには `docker compose build vlm-env` の後、上記コマンドに `--quantization nf4` を追加します。BF16では `--quantization none` を指定します。キャッシュ済みの環境で測る場合は `docker compose run` のオプションに `-e HF_HUB_OFFLINE=1` を追加します。
+
+| 項目 | BF16（再測定） | 4bit NF4 |
+| --- | ---: | ---: |
+| キャッシュ済みモデルのロード | 1.25 秒 | 5.17 秒 |
+| 応答生成 | 4.81 秒 | 5.40 秒 |
+| 生成トークン数 | 91 | 53 |
+| CPU RAM（生成前 RSS） | 1,076.58 MiB | 1,049.55 MiB |
+| CPU RAM（生成後 RSS） | 2,288.30 MiB | 2,323.11 MiB |
+| GPUメモリ（ロード時の割り当てピーク） | 4,057.96 MiB | 2,028.97 MiB |
+| GPUメモリ（ロード時の予約ピーク） | 4,078.00 MiB | 2,130.00 MiB |
+| GPUメモリ（生成時の割り当てピーク） | 4,478.61 MiB | 1,927.29 MiB |
+| GPUメモリ（生成時の予約ピーク） | 4,708.00 MiB | 2,134.00 MiB |
+
+4bitのPyTorch予約ピークはロード時・生成時ともに3 GB未満で、最大は約2.24 GB（2.08 GiB）でした。生成時の予約ピークはBF16から約55%減りました。CUDAコンテキストなどPyTorchの管理外の使用量は含まないため、3 GB搭載GPUで動作するかは実機での確認が必要です。
+
+前回のBF16は生成に5.46秒、今回の4bitは5.40秒でした。同じキャッシュ条件で再測定したBF16（4.81秒）に対しては、4bitが約0.59秒長くかかりました。各条件1回で、出力のトークン数も異なります。
+
+### 4bit NF4の応答
+
+> - A group of wolves is scattered across the snowy landscape, moving in various directions.
+> - A herd of bison is gathered on the right side of the image, facing toward the right.
+> - The terrain is covered in snow with visible footprints and tracks.
+
+### BF16再測定の応答
+
+> - A group of wolves is scattered across a snowy landscape, with some walking and others standing, creating a pattern of movement.
+> - The wolves are primarily light brown and gray in color, with some darker patches, and their shadows are cast long due to the sunlight.
+> - A herd of bison is clustered on the right side of the image, with their dark brown and black fur, and they are standing close together, some with their heads lowered.
+
+4bitも最初のBF16と同様にオオカミ、右側のバイソン、雪上の足跡に言及しました。4bitでは毛色や影の記述が省かれ、バイソンが右向きという記述が加わりました。BF16同士でも出力が異なるため、この差だけから量子化の影響や認識精度は判断できません。
