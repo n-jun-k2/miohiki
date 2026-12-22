@@ -243,6 +243,16 @@ research-agent-skills:experimental-design を使って、追跡精度と処理�
 
 報告は原則として会話内で行い、ユーザーが保存先を指定した場合に保存します。`docs/` は承認済み要件・設計・判断、`data/output/` は実験の生データ・生成物に使います。現在の Agent/Codex 運用規則は `.codex/guidelines/` を参照してください。
 
+リポジトリに残す作業ログの保存先と分類ごとのルールは [作業ログ索引](worklog/README.md) から参照できます。
+
+```text
+worklog/
+├── README.md   # 作業ログ索引
+├── general/    # 日時ごとの相談・作業メモ
+├── issues/     # Issue 番号ごとの作業と引き継ぎ
+└── reports/    # 日時ごとの論文・技術調査
+```
+
 ## Docker 開発ツール
 
 WSL 上で Docker Engine を使い、Git と GitHub CLI を含むイメージをビルドします。ベースイメージと両ツールのバージョンは `docker/dev-tools/Dockerfile` で固定しています。
