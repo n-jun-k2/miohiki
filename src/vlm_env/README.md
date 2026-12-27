@@ -260,3 +260,20 @@ docker compose run --rm --no-deps -T --entrypoint python \
 同じ `ball-0/img1/000132.jpg` で、検索語 `ball` は26予測枠・13/15件一致、`billiard ball` は25予測枠・12/15件一致でした。
 
 固定のフルHD画像では、`wolf` と `bison` を別々に指定しても右上の同じオオカミ付近を返しました。この例ではバイソンを指定した枠が対象に合わず、対象名を渡しても位置の確認が必要でした。
+
+## Florence-2-baseの検出向け追加学習版
+
+[neuromorphic-research/florence2-base-0.5b-detection](https://huggingface.co/neuromorphic-research/florence2-base-0.5b-detection/tree/9662902398dd6c74e942548955ec5c440eff08c5)は、Florence-2-base-ftからCOCO検出・グラウンディング・画像質問応答などで追加学習した第三者版です。配布元は約0.23B・MITと記載しています。[Florence-2論文](https://arxiv.org/abs/2311.06242)
+
+既存GMOT-40 CLIに `--detection` を渡すと、同じ120枚・`<OD>`・FP16・ビーム1・最大512生成トークンで測定できます。ウォームアップの無効応答は記録し、本計測を続けます。打ち切りや不正枠のある本計測フレームは、正解枠を再現率の分母に残し、全モデル共通の規則で一致0件として扱います。
+
+```bash
+docker compose build vlm-env
+docker compose run --rm --no-deps -T --entrypoint python vlm-env \
+  -m vlm_env.benchmark_florence_gmot --detection \
+  --images /data/GenericMOT_JPEG_Sequence \
+  --track-label-zip /output/gmot40-track_label.zip \
+  --output /output/florence2-neuromorphic-gmot40
+```
+
+オフライン再現は、`--local-model /data/models/florence2-base-0.5b-detection/9662902398dd6c74e942548955ec5c440eff08c5` を追加し、保存した重みと設定を使用します。[Issue #77の比較と採用判断](../../worklog/issues/77/summary.md)

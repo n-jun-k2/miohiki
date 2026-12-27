@@ -11,6 +11,7 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -47,6 +48,13 @@ GENERIC_LABELS = set(
 )
 
 Box = tuple[float, float, float, float]
+
+
+class DetectionCheckpoint(StrEnum):
+    """比較する検出向け追加学習版の固定リビジョン。"""
+
+    MODEL = "neuromorphic-research/florence2-base-0.5b-detection"
+    REVISION = "9662902398dd6c74e942548955ec5c440eff08c5"
 
 
 @dataclass(frozen=True)
@@ -264,10 +272,14 @@ def main() -> None:
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--track-label-zip", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--fine-tuned", action="store_true", help="固定したFlorence-2-base-ftで計測する")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--fine-tuned", action="store_true", help="固定したFlorence-2-base-ftで計測する")
+    variants.add_argument("--detection", action="store_true", help="固定した検出向け追加学習版で計測する")
     parser.add_argument("--local-model", type=Path, help="指定したモデルのローカルスナップショットを使う")
     args = parser.parse_args()
-    if args.fine_tuned:
+    if args.detection:
+        model_id, revision = DetectionCheckpoint.MODEL, DetectionCheckpoint.REVISION
+    elif args.fine_tuned:
         model_id, revision = FlorenceSetting.FINE_TUNED_MODEL, FlorenceSetting.FINE_TUNED_REVISION
     else:
         model_id, revision = FlorenceSetting.MODEL, FlorenceSetting.REVISION
@@ -315,9 +327,18 @@ def main() -> None:
         "track_label_sha256": LABEL_ARCHIVE_SHA256,
         "iou_threshold": IOU_THRESHOLD,
     }
-    for _ in range(BenchmarkDefault.WARMUP_RUNS):
+    warmup_failures = []
+    for attempt in range(BenchmarkDefault.WARMUP_RUNS):
         baseline = args.images / "stock-3" / "img1" / "000001.jpg"
-        measure_frame(baseline, model, processor, BenchmarkDefault.MAX_NEW_TOKENS)
+        try:
+            measure_frame(baseline, model, processor, BenchmarkDefault.MAX_NEW_TOKENS)
+        except InvalidPrediction as error:
+            warmup_failures.append({
+                "attempt": attempt + 1,
+                "reason": str(error),
+                "generated_tokens": error.token_count,
+            })
+    settings["warmup_failures"] = warmup_failures
 
     records = []
     results_by_category = defaultdict(list)
