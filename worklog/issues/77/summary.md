@@ -55,3 +55,63 @@ Florence系の条件はRTX 5080、WSL2 Docker、PyTorch 2.7.1+cu128、Transforme
 - 同一入力・同一GTの位置再現率と有効結果、待ち時間、PyTorch CUDAメモリを比較。既存VLMコンテナのpytest 25件とVLMイメージのビルドを確認。
 - 動画接続後のSOT初期化・復帰・誤停止や、SOTとVLMを同じGPUで動かした場合の遅延は未評価。今回の選定は単体プロファイルの範囲で行った。
 - 既存の証拠画像と条件は、[base](https://github.com/n-jun-k2/miohiki/pull/85#issuecomment-8120741443)、[base-ft](https://github.com/n-jun-k2/miohiki/pull/85#issuecomment-8121175489)、[Moondream 2](https://github.com/n-jun-k2/miohiki/pull/85#issuecomment-8121329313)を参照。
+
+## SmolVLM2-500Mの状況把握をフルHD画像1枚で検証
+
+[SmolVLM2-500M-Video-Instructの固定版](https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct/tree/4cde9d208e19519c36917aa170fffc7e381aa0ad)（Apache 2.0）を、PR #85と同じ `stock-3/img1/000001.jpg`（1920×1080、SHA-256 `d0eab4501d2e5cbd907105774d2e3bb04d6853d19f49965f5dafab2060ad5811`）で評価しました。出典は [GMOT-40（Bai et al., CVPR 2021）](https://spritea.github.io/GMOT40/)、[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)です。
+
+![検証入力 stock-3/img1/000001.jpg](https://github.com/user-attachments/assets/ddd2cf6a-27e3-4323-a116-11d5ebb20392)
+
+#### 処理時間とGPUメモリ
+
+RTX 5080、WSL2 Docker、PyTorch 2.7.1+cu128、Transformers 4.57.6、BF16・量子化なし、SDPA、ビーム1、最大128生成トークン。モデルロード後のJPEG読み込み直前から、前処理・GPU転送・生成・CPU上での応答テキスト取得とCUDA同期までを測定しました。入力は元のフルHD JPEGで、プロセッサー出力は512×512の画像テンソル13枚でした。同じJPEG・複合質問で、初回の後に3回ウォームアップし10回計測しました。
+
+| 区間 | 時間 | PyTorch CUDAピーク（割り当て / 予約） |
+| --- | ---: | ---: |
+| ローカルモデルとプロセッサーのロード | 4.360秒 | 988.42 / 1,012 MiB |
+| ロード後の最初の1回 | 1.347秒 | 1,352.36 / 1,496 MiB |
+| 複合質問のウォーム計測10回 | 中央値0.586秒、p95 0.751秒、10/10回が1秒未満 | 1,352.36 / 1,574 MiB |
+| 遮蔽だけを質問（1回） | 0.514秒 | 1,352.36 / 1,574 MiB |
+| 写っている対象だけを質問（1回） | 1.818秒 | 1,352.35 / 1,574 MiB |
+| 密集だけを質問（1回） | 1.316秒 | 1,352.35 / 1,574 MiB |
+
+p95は10試行のnearest-rank値で、今回の最大値と同じです。ウォーム計測のGPU予約ピークは約1.65 GB（十進）でした。CPU RSSはロード直後844.62 MiB、全質問の処理後2,119.77 MiBです。
+
+#### 実際のプロンプトと応答
+
+**複合質問**
+
+> Describe only what you can see in this image. Answer in three short lines labeled Objects, Crowding, and Occlusion. Name the visible groups and their approximate locations. Say which group is more tightly packed, if any. For occlusion, say whether any objects partly hide others and give a visible example, or say uncertain.
+
+**応答** The group of wolves is more tightly packed.
+
+**対象**
+
+> What kinds of animals are visible, and where is each kind in the image? Describe only what is visible.
+
+**応答** There are several wolves and bison in the image. The wolves are scattered throughout the scene, with some closer to the foreground and others further back. The bison are scattered in the middle of the image, with some closer to the foreground and others further back.
+
+**密集**
+
+> Which part of the image contains the most tightly grouped animals? Give the location and say what animals they are.
+
+**応答** The part of the image that contains the most tightly grouped animals is the left side. The animals are a group of wolves and a herd of bison.
+
+**遮蔽**
+
+> Look for overlap between individual subjects. In one or two sentences, say where in the image one subject hides part of another and what part is hidden. If you cannot see a concrete example, answer uncertain. Do not guess what is entirely hidden.
+
+**応答** The wolf is hiding behind the bison.
+
+#### 画像と照合した結果
+
+- **対象名**。対象だけを尋ねると `wolves` と `bison` の両方を挙げました。バイソンの群れを中央に散在すると説明しましたが、目視では右側に固まっています。
+- **密集**。複合質問ではオオカミの方が密集、密集だけの質問では画面左が最も密集と回答しました。画像では右側の大型個体が互いに近接し、左から中央のオオカミ様の個体は比較的離れています。
+- **遮蔽**。遮蔽だけの質問にはオオカミがバイソンの後ろに隠れていると答えましたが、位置や隠れた部位を示せず、画像から確認できる根拠は得られませんでした。目視で確認しやすい遮蔽は、右側の大型個体同士で輪郭が重なっている箇所です。
+- 10回の複合質問はすべて同じ短い応答で、指定した3項目は揃いませんでした。この反復は1枚の処理時間を測るもので、認識性能は1枚に対する目視評価です。
+
+**この入力では、対象名の補助には使えます。密集や遮蔽の判定をSOTの補正・停止判断に使う根拠は得られませんでした。**
+
+#### 再現情報
+
+[単一画像の計測スクリプト](benchmark_smolvlm2.py)を既存のVLM用イメージを元にしたDocker内で実行しました。既存イメージからは `num2words==0.5.14` とその依存 `docopt==0.6.2` を追加しています。推論コンテナはネットワークを無効にし、`--model` に `data/models/smolvlm2-500m-video-instruct/4cde9d208e19519c36917aa170fffc7e381aa0ad` のスナップショットを指定しました。`--image` に上記JPEG、`--output` に書き込み可能なJSONパスを渡すと全測定値と応答を記録できます。ローカルの実測ログは検証worktreeの `data/output/smolvlm2-stock/results-with-probes.json` です。
