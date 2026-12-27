@@ -11,7 +11,7 @@ import time
 from dataclasses import asdict, dataclass
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Protocol, Sequence
 
 if TYPE_CHECKING:
     import torch
@@ -73,6 +73,25 @@ class InvalidPrediction(ValueError):
         super().__init__(message)
         self.prediction = prediction
         self.token_count = token_count
+
+
+class MeasuredFrame(Protocol):
+    """モデル間で共通に集計する計測値。"""
+
+    @property
+    def elapsed_seconds(self) -> float:
+        """Args: なし。Returns: 画像読込から座標確定までの秒数。"""
+        ...
+
+    @property
+    def cuda_allocated_peak_mib(self) -> float:
+        """Args: なし。Returns: PyTorchの割り当てピーク（MiB）。"""
+        ...
+
+    @property
+    def cuda_reserved_peak_mib(self) -> float:
+        """Args: なし。Returns: PyTorchの予約ピーク（MiB）。"""
+        ...
 
 
 def compact_location_tokens(prediction: str) -> str:
@@ -180,7 +199,7 @@ def measure_frame(
     )
 
 
-def warm_statistics(trials: Sequence[FrameResult]) -> dict[str, float | int]:
+def warm_statistics(trials: Sequence[MeasuredFrame]) -> dict[str, float | int]:
     """ウォーム試行の統計を算出する。
 
     Args:

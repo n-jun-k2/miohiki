@@ -9,6 +9,7 @@ import json
 import re
 import time
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from zipfile import ZipFile
@@ -18,6 +19,7 @@ from vlm_env.benchmark_florence import (
     FlorenceSetting,
     FrameResult,
     InvalidPrediction,
+    MeasuredFrame,
     measure_frame,
     warm_statistics,
 )
@@ -161,8 +163,15 @@ def label_kind(category: str, label: str) -> str:
     return "other"
 
 
-def summarize(records: list[dict], results: list[FrameResult]) -> dict:
-    """失敗フレーム込みのGT件数と対応後のラベル名を集計する。"""
+def summarize(records: list[dict], results: Sequence[MeasuredFrame], *, score_labels: bool = True) -> dict:
+    """失敗フレーム込みのGT件数と、指定時のラベル名を集計する。
+
+    Args:
+        records: GT、予測、対応を持つフレーム
+        results: 推論を完了したフレームの計測値
+        score_labels: モデルが自発的に返したラベルを集計するか
+    Returns: 位置、処理時間、メモリと対象時のラベル集計
+    """
     label_counts = Counter()
     label_kinds = Counter()
     prediction_count = 0
@@ -172,26 +181,43 @@ def summarize(records: list[dict], results: list[FrameResult]) -> dict:
             continue
         predictions = frame["detections"]
         prediction_count += len(predictions)
+        if not score_labels:
+            continue
         for match in record["matches"]:
             label = predictions[match["prediction_index"]]["label"]
             label_counts[label] += 1
             label_kinds[label_kind(record["category"], label)] += 1
-    return {
+    summary = {
         "frames": len(records),
         "valid_frames": len(results),
         "ground_truth_boxes": sum(len(record["targets"]) for record in records),
         "predicted_boxes_on_valid_frames": prediction_count,
-        "matched_boxes": sum(label_counts.values()),
-        "matched_label_counts": dict(label_counts.most_common()),
-        "matched_label_kinds": dict(label_kinds),
+        "matched_boxes": sum(len(record["matches"]) for record in records),
         "latency": warm_statistics(results) if results else None,
         "cuda_allocated_max_mib": max((result.cuda_allocated_peak_mib for result in results), default=None),
         "cuda_reserved_max_mib": max((result.cuda_reserved_peak_mib for result in results), default=None),
     }
+    if score_labels:
+        summary["matched_label_counts"] = dict(label_counts.most_common())
+        summary["matched_label_kinds"] = dict(label_kinds)
+    return summary
 
 
-def save_contact_sheets(images: Path, output: Path, records: list[dict], title: str) -> None:
-    """各カテゴリの固定代表フレームにGTと予測を描いて保存する。"""
+def save_contact_sheets(
+    images: Path, output: Path, records: list[dict], title: str, prefix: str = "florence2-gmot40-categories",
+    *, input_labels: bool = False,
+) -> None:
+    """各カテゴリの固定代表フレームにGTと予測を描いて保存する。
+
+    Args:
+        images: 元画像のルート
+        output: PNGの保存先
+        records: 予測とGTを含むフレーム記録
+        title: 画像上部に表示するモデルとタスク
+        prefix: 出力ファイル名の共通部分
+        input_labels: 枠のラベルが検出時に入力した検索語か
+    Returns: なし
+    """
     from PIL import Image, ImageDraw, ImageFont
 
     representatives = [
@@ -205,7 +231,8 @@ def save_contact_sheets(images: Path, output: Path, records: list[dict], title: 
         canvas = Image.new("RGB", (width * 2, height * 3 + 84), "#101b27")
         draw = ImageDraw.Draw(canvas)
         draw.text((14, 10), f"{title} | GMOT-40 category samples | {page}/2", fill="white", font=normal)
-        draw.text((14, 38), "Green: tracking GT   Cyan: model predictions and labels", fill="white", font=normal)
+        box_text = "predicted boxes and input search terms" if input_labels else "model predictions and labels"
+        draw.text((14, 38), f"Green: tracking GT   Cyan: {box_text}", fill="white", font=normal)
         for index, row in enumerate(rows):
             x, y = index % 2 * width + 10, index // 2 * height + 70
             reference = row["image"]
@@ -227,8 +254,8 @@ def save_contact_sheets(images: Path, output: Path, records: list[dict], title: 
                         label_x = max(0, min(frame[0], tile.width - tile_draw.textlength(entry["label"], font=small) - 4))
                         tile_draw.text((label_x, max(0, frame[1] - 15)), entry["label"], fill=color, font=small, stroke_width=1, stroke_fill="black")
             canvas.paste(tile, (x, y + 23))
-        draw.text((14, canvas.height - 20), "Source: Bai et al., GMOT-40 (CVPR 2021), CC BY-NC-SA 4.0 | modified: scaled, GT and model boxes/labels added", fill="white", font=small)
-        canvas.save(output / f"florence2-gmot40-categories-{page}.png")
+        draw.text((14, canvas.height - 20), "Source: Bai et al., GMOT-40 (CVPR 2021), CC BY-NC-SA 4.0 | modified: scaled, boxes and captions added", fill="white", font=small)
+        canvas.save(output / f"{prefix}-{page}.png")
 
 
 def main() -> None:

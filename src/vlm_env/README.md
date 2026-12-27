@@ -215,3 +215,48 @@ docker compose run --rm --no-deps -T --entrypoint python vlm-env \
 同じIoU 0.5の1対1照合でbaseは9カテゴリで上回りました。base-ftは `ball` で14件多く正解枠を拾いましたが、代表のビリヤード画像では台の1枠（`billiard table`）を返し、球の正解枠15件との対応は0件でした。
 
 base-ftの `insect-0/img1/000081.jpg` は面積0の枠を1件含むため、既存のフレーム単位の検証で無効です。検出率ではこの画像の正解枠を分母に含め、時間とGPUピークは有効な119枚で集計しました。1秒未満で有効な枠を返したのはbaseが103/120枚、base-ftが102/120枚です。GPU割り当てピークは両方627.48 MiB、ロード時の割り当て・予約ピークは両方452.08 / 472 MiBでした。base-ftのロード時間は2.162秒、CPU RSSはロード直後818.95 MiB、処理後2,081.83 MiBでした。baseは事前に記録したキャッシュロード、base-ftはDドライブの保存版からのロードなので、ロード時間は比較値に使いません。
+
+## Moondream 2の対象名指定検出
+
+[Moondream 2の固定版](https://huggingface.co/vikhyatk/moondream2/tree/5d6c926f44e26b07957b0dd315bbedcb4c17a5fe)をRTX 5080で、ネイティブのBF16、量子化なし、単一画像で評価します。モデルカードはApache 2.0と表示しています。実装が別途読み込む [Starmieトークナイザー](https://huggingface.co/moondream/starmie-v1/tree/35192e10a54e36eabe0a7cc57a2c1aab371cafc5)については、配布元にライセンス表示を確認できていません。
+
+同じ120枚に対して、各カテゴリに事前に固定した検索語 `aircraft`、`ball`、`balloon`、`bird`、`boat`、`car`、`fish`、`insect`、`person`、`animal` を `detect(image, object)` に1語ずつ渡します。候補は1枚50件までです。座標を元画像のピクセルに変換して画像内に収め、有限で面積が正の枠をIoU 0.5で照合します。検索語は入力から付けたラベルです。Florenceの `<OD>` は対象名を指定せず検出するため、比較表には入力条件の違いがあります。
+
+フルHDをそのまま読み込みます。内部ではモデルが378×378の全体画像と、アスペクト比に応じた最大12枚の局所クロップを処理します。RTX 5080で画像読込の直前から座標変換の終了までをCUDA同期付きで計測しました。ウォームアップは `stock-3/img1/000001.jpg` で `animal` を3回です。空の検出は完了した推論として時間に含め、再現率では一致0件として扱います。
+
+ローカル保存版を使う例です。`data/models/moondream2/dependencies` には固定版StarmieのHugging Faceキャッシュを置き、`refs/main` をトークナイザーの固定リビジョンに合わせます。別のworktreeから実行する場合は、そのworktreeの `data/` から画像・アノテーション・モデルを参照できるようにしてください。
+
+```bash
+docker compose build vlm-env
+docker compose run --rm --no-deps -T --entrypoint python \
+  -e HF_HOME=/data/models/moondream2/dependencies -e HF_HUB_OFFLINE=1 vlm-env \
+  -m vlm_env.benchmark_moondream_gmot \
+  --local-model /data/models/moondream2/5d6c926f44e26b07957b0dd315bbedcb4c17a5fe \
+  --images /data/GenericMOT_JPEG_Sequence \
+  --track-label-zip /output/gmot40-track_label.zip \
+  --output /output/moondream2-gmot40
+```
+
+`summary.json` と `frames.json` に集計値と生の正規化座標を記録します。`supplemental.json` にはフルHDの `stock-3/img1/000001.jpg` に対する `wolf`・`bison` の各1件指定、一般的な画像質問応答、球の代表画像に対する `billiard ball` 指定も含みます。
+
+### 実測結果
+
+| カテゴリ | base <OD> | Moondream 2 対象名指定 | 中央値 / p95（秒） | 1秒未満 | GPU予約ピーク（MiB） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| airplane | 84.9% | 80.3%（191/238） | 1.679 / 2.117 | 1/12 | 4418 |
+| ball | 3.5% | 39.2%（166/423） | 2.005 / 4.102 | 0/12 | 4418 |
+| balloon | 82.4% | 59.4%（294/495） | 3.104 / 4.399 | 2/12 | 4418 |
+| bird | 50.5% | 46.6%（207/444） | 1.623 / 4.180 | 2/12 | 4418 |
+| boat | 72.0% | 63.6%（204/321） | 1.521 / 3.160 | 3/12 | 4418 |
+| car | 52.5% | 53.4%（190/356） | 1.928 / 3.676 | 0/12 | 4418 |
+| fish | 62.7% | 50.3%（267/531） | 1.776 / 4.193 | 3/12 | 4418 |
+| insect | 42.0% | 24.4%（82/336） | 0.772 / 1.611 | 7/12 | 4418 |
+| person | 51.2% | 49.6%（127/256） | 1.474 / 2.159 | 3/12 | 4418 |
+| stock | 48.5% | 61.9%（226/365） | 2.694 / 3.978 | 1/12 | 4418 |
+| 全体 | 54.4% | 51.9%（1,954/3,765） | 1.627 / 3.874 | 22/120 | 4418 |
+
+120枚中、空の検出は0枚、上限50件に達したのは15枚でした。無効な予測枠は0件を除外しました。フレーム処理の最大は4.399秒で、GPUのPyTorch割り当て / 予約ピークは4217.53 / 4418 MiB（予約は4.63 GB）でした。ロード時間は13.613秒、ロード時の割り当て / 予約ピークは3680.21 / 3700 MiBです。CPU RSSはロード後835.10 MiB、120枚の処理後1,565.23 MiBでした。
+
+同じ `ball-0/img1/000132.jpg` で、検索語 `ball` は26予測枠・13/15件一致、`billiard ball` は25予測枠・12/15件一致でした。
+
+固定のフルHD画像では、`wolf` と `bison` を別々に指定しても右上の同じオオカミ付近を返しました。この例ではバイソンを指定した枠が対象に合わず、対象名を渡しても位置の確認が必要でした。
