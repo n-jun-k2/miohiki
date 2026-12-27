@@ -64,6 +64,15 @@ class FrameResult:
     cuda_reserved_peak_mib: float
 
 
+class InvalidPrediction(ValueError):
+    """座標化できなかったモデルの生応答を保持する。"""
+
+    def __init__(self, message: str, prediction: str, token_count: int) -> None:
+        super().__init__(message)
+        self.prediction = prediction
+        self.token_count = token_count
+
+
 def compact_location_tokens(prediction: str) -> str:
     """公式の後処理が受け取れるよう座標トークンの区切りを揃える。
 
@@ -144,12 +153,15 @@ def measure_frame(
     # Encoder-decoderの最初のdecoder開始トークンは新規生成分に含めない。
     token_count = generated.shape[-1] - 1
     prediction = processor.batch_decode(generated, skip_special_tokens=False)[0]
-    if token_count >= max_new_tokens:
-        raise ValueError("生成上限に達したため、完結したBBOX出力とみなしません")
-    parsed = processor.post_process_generation(
-        compact_location_tokens(prediction), task=FlorenceSetting.PROMPT, image_size=image.size,
-    )
-    detections = validate_detections(parsed, image.width, image.height)
+    try:
+        if token_count >= max_new_tokens:
+            raise ValueError("生成上限に達したため、完結したBBOX出力とみなしません")
+        parsed = processor.post_process_generation(
+            compact_location_tokens(prediction), task=FlorenceSetting.PROMPT, image_size=image.size,
+        )
+        detections = validate_detections(parsed, image.width, image.height)
+    except ValueError as error:
+        raise InvalidPrediction(str(error), prediction, token_count) from error
     torch.cuda.synchronize()
     elapsed = time.perf_counter() - started
     return FrameResult(

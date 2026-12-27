@@ -10,6 +10,7 @@ COPY src/vlm_env/requirements.txt ./vlm_env/requirements.txt
 RUN python -m pip install --no-cache-dir -r vlm_env/requirements.txt
 COPY src/vlm_env/infer_image.py ./vlm_env/infer_image.py
 COPY src/vlm_env/benchmark_florence.py ./vlm_env/benchmark_florence.py
+COPY src/vlm_env/benchmark_florence_gmot.py ./vlm_env/benchmark_florence_gmot.py
 COPY docker/vlm-env/entrypoint.sh /app/entrypoint.sh
 
 ENTRYPOINT ["sh", "/app/entrypoint.sh"]

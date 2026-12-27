@@ -134,3 +134,51 @@ WSL2 Docker、PyTorch 2.7.1+cu128、Transformers 4.57.6。モデルとプロセ�
 ウォーム測定では20回すべてで1秒未満でした。ロード直後の初回は1秒を超えています。同じファイルを繰り返し読み込んでおり、OSのファイルキャッシュは無効化していません。p95はnearest-rank法で、GPUは各フェーズでPyTorchの統計をリセットして取得した常駐重みを含むピークです。予約ピーク678 MiBは約0.71 GBで、GPU全体の値や少容量カードでの動作実証ではありません。CPUプロセスのRSSはロード後817.88 MiB、全推論後2,024.34 MiBで、いずれもその時点の値です。
 
 全試行で21件の `animal` ラベル付き予測枠を返しました。種名は区別しておらず、個体の枠のほか、複数頭を覆う広い枠や重なりがありました。予測座標は正解ラベルと照合していません。PR #79のQwen3-VL-2Bは種名を指定したBBOX生成のみを測ったため、画像読み込みから座標取得までの直接比較には使えません。
+
+## Florence-2-baseのGMOT-40カテゴリ別評価
+
+上の単一フレーム計測と同じ常駐モデル、FP16、`<OD>`で、GMOT-40の10カテゴリ・全40系列を評価します。系列ごとに0始まりのJPEG連番の `floor((フレーム数 - 1) × q / 4)`（`q = 1, 2, 3`）を使用し、各カテゴリ12枚、計120枚を選びます。ウォームアップには単一フレーム計測の `stock-3/img1/000001.jpg` を3回使います。
+
+1. **位置の再現率**は公式の対象枠のうち、予測とIoU 0.5以上で1対1対応できた割合です。ラベル名を使わず、対応の件数を最大化します。同一GT候補内はIoU降順・同値は予測の添字順で探索します。公式GTは追跡対象だけを付けているため、余った予測枠から精度やmAPは算出しません。
+2. **カテゴリ名の整合**は位置が対応した枠を母数にします。初回の出力を読む前に決めたスクリプト内の同義語リストで照合し、`animal` や `vehicle` のような上位語を別に数えます。種や車種の正解ラベルは公式の追跡GTに含まれないため、個体単位での詳細な名前の正解率は算出できません。対象が系列によって変わる `stock` はカテゴリ名の整合率も対象外とし、返却名の実数を掲載します。GTの対象範囲は[GMOT-40論文](https://openaccess.thecvf.com/content/CVPR2021/papers/Bai_GMOT-40_A_Benchmark_for_Generic_Multiple_Object_Tracking_CVPR_2021_paper.pdf)のFigure 2で確認できます。
+3. **時間**は上の単一フレーム計測と同じ範囲で、JPEGを開く直前から有効なCPU上のBBOX取得までです。無効な結果のGTは位置の集計に残し、有効結果の時間統計から外します。PNGの描画、GTとの対応、結果保存は時間計測外です。OSのファイルキャッシュは制御していません。
+
+[GMOT-40公式ダウンロードページ](https://spritea.github.io/GMOT40/download.html)の画像を `data/GenericMOT_JPEG_Sequence/` に置いたうえで、WSL2のリポジトリルートから実行します。公式の[追跡アノテーションZIP](https://github.com/Spritea/GMOT40/releases/download/v0.1/track_label.zip)はスクリプトがSHA-256 `aecbca612d696ecd6a536aa381ac45de2d6a57430520fd8418ec15376c0e6515` を検証します。公式GTの `frame_id` はJPEGと同じ0始まりです。
+
+```bash
+mkdir -p data/output
+curl -fL https://github.com/Spritea/GMOT40/releases/download/v0.1/track_label.zip \
+  -o data/output/gmot40-track_label.zip
+docker compose build vlm-env
+docker compose run --rm --no-deps -T --entrypoint python vlm-env \
+  -m vlm_env.benchmark_florence_gmot \
+  --images /data/GenericMOT_JPEG_Sequence \
+  --track-label-zip /output/gmot40-track_label.zip \
+  --output /output/florence2-gmot40
+```
+
+`summary.json` は各カテゴリの集計を、`frames.json` は各フレームの生応答、予測座標、GT、対応、計測値と無効理由を保存します。代表画像はカテゴリごとの系列 `-0` の50%地点を2枚のPNGにまとめます。緑がGT、水色がモデルの予測枠とラベルです。GMOT-40（Bai et al., CVPR 2021、[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)）の画像を縮小し、GT・予測枠とラベルを追加しています。
+
+### カテゴリ別の実測結果（RTX 5080）
+
+120枚中114枚は1920×1080、3枚は1920×1012、3枚は1280×720でした。内部入力はすべて768×768です。公式GTは記録された座標で比較しました。各カテゴリ12枚すべてで有効なBBOXが返り、時間統計から除外した試行は0枚でした。p95はnearest-rankで、各カテゴリは12試行の最大値に相当します。
+
+| GMOT-40カテゴリ | 位置対応 / GT（再現率） | 事前の同義語表と整合 / 対応 | 対応した予測名（件数） | p50 / p95（秒） | 1秒未満 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| airplane | 202/238（84.9%） | 101/202 | helicopter 101、airplane 101 | 0.569 / 0.851 | 12/12 |
+| ball | 15/423（3.5%） | 0/15 | coconut 15 | 0.264 / 0.976 | 12/12 |
+| balloon | 408/495（82.4%） | 377/408 | balloon 377、lantern 31 | 1.097 / 1.478 | 5/12 |
+| bird | 224/444（50.5%） | 174/224 | bird 154、penguin 50、duck 20 | 0.638 / 1.274 | 11/12 |
+| boat | 231/321（72.0%） | 215/231 | boat 215、kite 16 | 0.559 / 1.066 | 11/12 |
+| car | 187/356（52.5%） | 105/187 | car 105、land vehicle 82 | 0.453 / 1.052 | 11/12 |
+| fish | 333/531（62.7%） | 333/333 | fish 333 | 0.946 / 1.630 | 6/12 |
+| insect | 141/336（42.0%） | 130/141 | bee 74、insect 47、animal 11、ant 9 | 0.485 / 0.659 | 12/12 |
+| person | 131/256（51.2%） | 76/131 | person 42、man 34、kite 29、bird 18、vehicle 7、suit 1 | 0.546 / 1.197 | 11/12 |
+| stock | 177/365（48.5%） | 対象外 | cattle 101、animal 44、goat 25、sheep 7 | 0.387 / 0.890 | 12/12 |
+| 全体 | 2,049/3,765（54.4%） | — | 予測枠は計2,503件 | 0.545 / 1.288 | 103/120 |
+
+同義語表との整合数は辞書への一致件数です。たとえば `airplane-0` の代表画像には実際にヘリコプターが写っており、`airplane-0` と `airplane-1` で `helicopter`、`airplane-2` と `airplane-3` で `airplane` が位置対応しました。鳥の `penguin` は事前の同義語表から漏れており、`car` に対する `land vehicle` は範囲の広い名前です。これらは表の名前と件数から個別に判断できます。ボールの代表画像では台の枠を返しましたが、小さな球のGT15件には対応しませんでした。`stock-3` では対応した38件すべてで `animal` でした。
+
+キャッシュ済みのロードは0.622秒、ロード時のPyTorch割り当て・予約ピークは452.08 / 472 MiBでした。120枚中の最大は627.48 / 684 MiB（予約は約0.72 GB）で、常駐重みを含むPyTorch管理分です。CPUプロセスのRSSはロード直後818.59 MiB、全フレームの処理後2,045.04 MiBでした。
+
+このサンプルでは、SOTの初期候補として使う際に、カテゴリごとの位置再現率と返却名の具体性に差があります。SOT初期化後の成績と個体単位での名前の正解率は、それぞれ追跡評価とクラス付き正解データで確認する項目です。
