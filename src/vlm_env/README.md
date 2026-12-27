@@ -18,6 +18,22 @@ docker compose run --rm --no-deps vlm-env \
 
 GPUメモリは生成中のPyTorchの割り当て量と予約量のピークです。CPU RAMは生成の前後に取得したプロセスのRSSです。初回のモデルロード時間には重みの取得時間も含まれます。解像度別に推論時間を比較する場合は、モデル、プロンプト、最大生成トークン数を揃えてください。
 
+## 認識位置をBBOX画像に出力
+
+座標をJSON配列で返すプロンプトと `--output-bbox-image` を指定します。各要素に `label` と、0〜1000に正規化した `bbox_2d`（左、上、右、下）の整数4個が必要です。
+
+```bash
+docker compose build vlm-env
+docker compose run --rm --no-deps -T vlm-env \
+  --image /data/GenericMOT_JPEG_Sequence/stock-3/img1/000001.jpg \
+  --prompt 'Locate the most prominent wolf and the most prominent bison. Return only a JSON array with at most two objects, one per class. Each object must contain only label and bbox_2d. Use bbox_2d as four integers (left, top, right, bottom), normalized to 0-1000 over the full image. Omit any class that is not visible.' \
+  --max-new-tokens 768 --quantization nf4 \
+  --output-json /output/bbox-result.json \
+  --output-bbox-image /output/bbox-result.png
+```
+
+PNGにはモデルが返した枠とラベルを描画します。途中で切れたJSONや不正な座標はエラーにし、`--output-json` を併用すれば元の応答を確認できます。空の配列では枠のないPNGを保存します。
+
 ## GenericMOTのフルHD画像での実測
 
 Issue #77の初回確認として、`GenericMOT_JPEG_Sequence/stock-3/img1/000001.jpg`（1920×1080）を1回実行しました。画像のSHA-256は `d0eab4501d2e5cbd907105774d2e3bb04d6853d19f49965f5dafab2060ad5811` です。

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
 from dataclasses import asdict, dataclass
 from enum import IntEnum, StrEnum
@@ -28,6 +29,12 @@ class Quantization(StrEnum):
 
     NONE = "none"
     NF4 = "nf4"
+
+
+class GroundingScale(IntEnum):
+    """Qwen3-VLの座標スケール。"""
+
+    NORMALIZED_MAX = 1000
 
 
 @dataclass(frozen=True)
@@ -79,7 +86,80 @@ def build_parser() -> argparse.ArgumentParser:
         default=Quantization.NONE, help="重みの量子化方式。nf4 はCUDA上で4bit量子化する",
     )
     parser.add_argument("--output-json", type=Path, help="指定時、結果をJSONファイルにも保存")
+    parser.add_argument(
+        "--output-bbox-image", type=Path,
+        help="label と bbox_2d を含むJSON応答を元画像に描き、PNGとして保存",
+    )
     return parser
+
+
+def parse_grounding_output(output: str) -> list[tuple[str, tuple[int, int, int, int]]]:
+    """検出ラベルと正規化座標が入ったモデル応答を検証する。
+
+    Args:
+        output: JSON配列またはJSONコードブロックの応答
+    Returns: 検証済みのラベルと座標の組
+    """
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", output.strip(), re.DOTALL)
+    items = json.loads(fenced.group(1) if fenced else output)
+    if not isinstance(items, list):
+        raise ValueError("応答の最上位はJSON配列である必要があります")
+
+    detections = []
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"検出 {index}: JSONオブジェクトが必要です")
+        label, coords = item.get("label"), item.get("bbox_2d")
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(f"検出 {index}: label が空または文字列ではありません")
+        if not isinstance(coords, list) or len(coords) != 4 or not all(
+            type(value) is int and 0 <= value <= GroundingScale.NORMALIZED_MAX
+            for value in coords
+        ):
+            raise ValueError(f"検出 {index}: bbox_2d に0〜1000の整数が4個必要です")
+        left, top, right, bottom = coords
+        if left >= right or top >= bottom:
+            raise ValueError(f"検出 {index}: BBOXの左上と右下の順序が不正です")
+        detections.append((label.strip(), (left, top, right, bottom)))
+    return detections
+
+
+def save_grounding_image(image_path: Path, output: str, destination: Path) -> None:
+    """モデルの座標を元画像のピクセル座標に変換し、ラベル付きPNGを保存する。
+
+    Args:
+        image_path: 推論に使った元画像
+        output: モデルの座標付き応答
+        destination: 描画したPNGの保存先
+    Returns: なし
+    """
+    from PIL import Image, ImageDraw, ImageFont
+
+    detections = parse_grounding_output(output)
+    with Image.open(image_path) as source:
+        image = source.convert("RGB")
+    draw = ImageDraw.Draw(image)
+    scale = GroundingScale.NORMALIZED_MAX
+    font_size = max(16, image.width // 85)
+    font = ImageFont.load_default(size=font_size)
+    for index, (label, (x_min, y_min, x_max, y_max)) in enumerate(detections, start=1):
+        left = min(image.width - 1, round(x_min * image.width / scale))
+        top = min(image.height - 1, round(y_min * image.height / scale))
+        right = min(image.width - 1, round(x_max * image.width / scale))
+        bottom = min(image.height - 1, round(y_max * image.height / scale))
+        box = (left, top, right, bottom)
+        draw.rectangle(box, outline="black", width=5)
+        draw.rectangle(box, outline="#56E6FF", width=3)
+        caption = f"{index}. {' '.join(label.split())}"
+        caption_width = min(image.width, round(draw.textlength(caption, font=font)) + 10)
+        caption_left = min(left, image.width - caption_width)
+        caption_top = max(0, top - font_size - 8)
+        draw.rectangle(
+            (caption_left, caption_top, caption_left + caption_width, caption_top + font_size + 7),
+            fill="#082437",
+        )
+        draw.text((caption_left + 5, caption_top + 3), caption, fill="white", font=font)
+    image.save(destination, format="PNG")
 
 
 def run_inference(
@@ -215,6 +295,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
         parser.error("--max-new-tokens は1以上を指定してください")
     if not parsed.prompt.strip():
         parser.error("--prompt は空にできません")
+    if parsed.output_bbox_image is not None:
+        image_destination = parsed.output_bbox_image.resolve()
+        occupied_paths = [parsed.image.resolve()]
+        if parsed.output_json is not None:
+            occupied_paths.append(parsed.output_json.resolve())
+        if image_destination in occupied_paths or image_destination.suffix.lower() != ".png":
+            parser.error("--output-bbox-image には入力・JSON出力と異なる .png パスを指定してください")
 
     result = run_inference(
         image_path=parsed.image,
@@ -227,6 +314,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
     print(serialized_result)
     if parsed.output_json is not None:
         parsed.output_json.write_text(serialized_result + "\n", encoding="utf-8")
+    if parsed.output_bbox_image is not None:
+        try:
+            save_grounding_image(parsed.image, result.output, parsed.output_bbox_image)
+        except ValueError as error:
+            parser.exit(1, f"BBOX画像を保存できませんでした: {error}\n")
     return 0
 
 

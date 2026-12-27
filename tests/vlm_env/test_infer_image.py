@@ -7,6 +7,7 @@ from vlm_env.infer_image import (
     DefaultModel,
     Quantization,
     build_parser,
+    parse_grounding_output,
 )
 
 
@@ -78,3 +79,36 @@ def test_build_parser_requires_image_and_prompt() -> None:
     """
     with pytest.raises(SystemExit):
         build_parser().parse_args([])
+
+
+GROUNDING_CASES = [
+    ("コードブロック内の座標", '```json\n[{"label":"wolf","bbox_2d":[12,34,56,78]}]\n```', [("wolf", (12, 34, 56, 78))]),
+    ("検出なし", "[]", []),
+    ("途中で切れたJSON", '[{"label":"wolf","bbox_2d":[12,34', None),
+    ("右下が画像の範囲外", '[{"label":"wolf","bbox_2d":[12,34,1001,78]}]', None),
+    ("左上と右下が逆", '[{"label":"wolf","bbox_2d":[56,78,12,34]}]', None),
+]
+
+
+@pytest.mark.parametrize(
+    "case, output, expected", GROUNDING_CASES,
+    ids=[case[0] for case in GROUNDING_CASES],
+)
+def test_parse_grounding_output(
+    case: str,
+    output: str,
+    expected: list[tuple[str, tuple[int, int, int, int]]] | None,
+) -> None:
+    """完結した座標だけを描画用の入力として受け付ける。
+
+    Args:
+        case: ケースの説明
+        output: モデルの応答
+        expected: 検出の期待値。Noneならパースエラーを期待する
+    Returns: なし
+    """
+    if expected is None:
+        with pytest.raises(ValueError):
+            parse_grounding_output(output)
+    else:
+        assert parse_grounding_output(output) == expected, case
