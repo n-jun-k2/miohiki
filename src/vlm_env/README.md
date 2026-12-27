@@ -101,3 +101,36 @@ docker compose run --rm --no-deps -T vlm-env \
 > - A herd of bison is clustered on the right side of the image, with their dark brown and black fur, and they are standing close together, some with their heads lowered.
 
 4bitも最初のBF16と同様にオオカミ、右側のバイソン、雪上の足跡に言及しました。4bitでは毛色や影の記述が省かれ、バイソンが右向きという記述が加わりました。BF16同士でも出力が異なるため、この差だけから量子化の影響や認識精度は判断できません。
+
+## Florence-2-baseで画像読み込みからBBOXを得るまでの計測
+
+[MicrosoftのFlorence-2-base](https://huggingface.co/microsoft/Florence-2-base)（0.23B、MIT）の[Transformersネイティブ変換版](https://huggingface.co/florence-community/Florence-2-base/tree/00921df66db728a9ceb750f5eca43e5c203a2051)を使います。タスク用プロンプトは物体検出の `<OD>`、量子化なしのFP16、サンプリングなし、ビーム1、最大生成512トークンです。固定したSafetensorsをネイティブ実装で読み込みます。
+
+[PR #79のBBOX検証](https://github.com/n-jun-k2/miohiki/pull/79#issuecomment-8110225103)と同一のGMOT-40フレーム `stock-3/img1/000001.jpg`（1920×1080、SHA-256 `d0eab4501d2e5cbd907105774d2e3bb04d6853d19f49965f5dafab2060ad5811`）を使用しました。元のJPEGを入力し、プロセッサーが内部で768×768へ変換します。座標は `post_process_generation` に元画像の寸法を渡してピクセルに戻しました。今回の環境ではデコード時に座標タグへ入る区切り空白を取り除いてから、数値やラベルを変更せずネイティブ後処理へ渡します。
+
+WSL2のリポジトリルートで、画像を `data/GenericMOT_JPEG_Sequence/stock-3/img1/000001.jpg` に置いて実行します。
+
+```bash
+docker compose build vlm-env
+docker compose run --rm --no-deps -T --entrypoint python vlm-env \
+  -m vlm_env.benchmark_florence \
+  --image /data/GenericMOT_JPEG_Sequence/stock-3/img1/000001.jpg \
+  --output-json /output/florence2-base-od.json \
+  --output-bbox-image /output/florence2-base-od.png
+```
+
+初回は公式変換版の重みを取得します。キャッシュを用意して `docker compose run` に `-e HF_HUB_OFFLINE=1` を渡せば、重みのダウンロードをロード計測から外せます。JSONには生の応答、検証した座標、初回およびウォーム試行ごとの時間・GPUメモリを保存します。PNGはウォーム測定の1回目の予測枠を描きます。空の予測、不正座標、上限で途切れた生成は成功に数えません。
+
+### RTX 5080での実測
+
+WSL2 Docker、PyTorch 2.7.1+cu128、Transformers 4.57.6。モデルとプロセッサーをロードした後、JPEGを開く直前から、デコード、RGB変換、画像前処理、GPU転送、生成、座標後処理を経て、CPU上で有効な座標を確認するまでを計測しました。GPUは開始前と終了時に同期しました。PNGの描画やJSON・PNG保存は計測外です。
+
+| フェーズ | 処理時間 | GPU割り当て / 予約ピーク |
+| --- | ---: | ---: |
+| キャッシュ済みモデルとプロセッサーのロード | 0.608秒 | 452.08 / 472 MiB |
+| ロード直後の最初のフレーム | 1.871秒 | 627.48 / 660 MiB |
+| 初回後に3回ウォームアップし、同じフレームを20回計測 | 中央値 0.551秒、p95 0.775秒、最大 0.789秒 | 627.48 / 678 MiB |
+
+ウォーム測定では20回すべてで1秒未満でした。ロード直後の初回は1秒を超えています。同じファイルを繰り返し読み込んでおり、OSのファイルキャッシュは無効化していません。p95はnearest-rank法で、GPUは各フェーズでPyTorchの統計をリセットして取得した常駐重みを含むピークです。予約ピーク678 MiBは約0.71 GBで、GPU全体の値や少容量カードでの動作実証ではありません。CPUプロセスのRSSはロード後817.88 MiB、全推論後2,024.34 MiBで、いずれもその時点の値です。
+
+全試行で21件の `animal` ラベル付き予測枠を返しました。種名は区別しておらず、個体の枠のほか、複数頭を覆う広い枠や重なりがありました。予測座標は正解ラベルと照合していません。PR #79のQwen3-VL-2Bは種名を指定したBBOX生成のみを測ったため、画像読み込みから座標取得までの直接比較には使えません。
