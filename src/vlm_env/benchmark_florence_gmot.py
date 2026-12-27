@@ -190,7 +190,7 @@ def summarize(records: list[dict], results: list[FrameResult]) -> dict:
     }
 
 
-def save_contact_sheets(images: Path, output: Path, records: list[dict]) -> None:
+def save_contact_sheets(images: Path, output: Path, records: list[dict], title: str) -> None:
     """各カテゴリの固定代表フレームにGTと予測を描いて保存する。"""
     from PIL import Image, ImageDraw, ImageFont
 
@@ -204,8 +204,8 @@ def save_contact_sheets(images: Path, output: Path, records: list[dict]) -> None
     for page, rows in enumerate((representatives[:midpoint], representatives[midpoint:]), start=1):
         canvas = Image.new("RGB", (width * 2, height * 3 + 84), "#101b27")
         draw = ImageDraw.Draw(canvas)
-        draw.text((14, 10), f"Florence-2-base <OD> | GMOT-40 category samples | {page}/2", fill="white", font=normal)
-        draw.text((14, 38), "Green: tracking GT   Cyan: Florence-2 predictions and labels", fill="white", font=normal)
+        draw.text((14, 10), f"{title} | GMOT-40 category samples | {page}/2", fill="white", font=normal)
+        draw.text((14, 38), "Green: tracking GT   Cyan: model predictions and labels", fill="white", font=normal)
         for index, row in enumerate(rows):
             x, y = index % 2 * width + 10, index // 2 * height + 70
             reference = row["image"]
@@ -237,7 +237,16 @@ def main() -> None:
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--track-label-zip", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--fine-tuned", action="store_true", help="固定したFlorence-2-base-ftで計測する")
+    parser.add_argument("--local-model", type=Path, help="指定したモデルのローカルスナップショットを使う")
     args = parser.parse_args()
+    if args.fine_tuned:
+        model_id, revision = FlorenceSetting.FINE_TUNED_MODEL, FlorenceSetting.FINE_TUNED_REVISION
+    else:
+        model_id, revision = FlorenceSetting.MODEL, FlorenceSetting.REVISION
+    if args.local_model is not None and (not args.local_model.is_dir() or args.local_model.name != revision):
+        parser.error(f"--local-model には固定リビジョン {revision} のスナップショットを指定してください")
+    model_source = args.local_model if args.local_model is not None else model_id
     samples = load_samples(args.images, args.track_label_zip)
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -253,15 +262,17 @@ def main() -> None:
     torch.cuda.reset_peak_memory_stats()
     load_started = time.perf_counter()
     processor = AutoProcessor.from_pretrained(
-        FlorenceSetting.MODEL, revision=FlorenceSetting.REVISION, trust_remote_code=False, use_fast=False,
+        model_source, revision=revision, local_files_only=args.local_model is not None,
+        trust_remote_code=False, use_fast=False,
     )
     model = Florence2ForConditionalGeneration.from_pretrained(
-        FlorenceSetting.MODEL, revision=FlorenceSetting.REVISION, dtype=torch.float16, use_safetensors=True,
+        model_source, revision=revision, local_files_only=args.local_model is not None,
+        dtype=torch.float16, use_safetensors=True,
     ).to("cuda").eval()
     torch.cuda.synchronize()
     settings = {
-        "model": FlorenceSetting.MODEL,
-        "revision": FlorenceSetting.REVISION,
+        "model": model_id,
+        "revision": revision,
         "prompt": FlorenceSetting.PROMPT,
         "dtype": str(model.dtype),
         "torch": torch.__version__,
@@ -324,7 +335,7 @@ def main() -> None:
     }
     for filename, payload in (("summary.json", result), ("frames.json", records)):
         (args.output / filename).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    save_contact_sheets(args.images, args.output, records)
+    save_contact_sheets(args.images, args.output, records, f"{model_id.split('/')[-1]} {FlorenceSetting.PROMPT}")
 
 
 if __name__ == "__main__":

@@ -24,6 +24,8 @@ class FlorenceSetting(StrEnum):
 
     MODEL = "florence-community/Florence-2-base"
     REVISION = "00921df66db728a9ceb750f5eca43e5c203a2051"
+    FINE_TUNED_MODEL = "florence-community/Florence-2-base-ft"
+    FINE_TUNED_REVISION = "0b03b6f15a4a211370fb204aee4e7dd48887ea37"
     PROMPT = "<OD>"
 
 
