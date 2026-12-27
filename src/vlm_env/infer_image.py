@@ -1,4 +1,4 @@
-"""画像1枚とプロンプトでQwen3-VLを試す簡易CLI。"""
+"""画像1枚とプロンプトでQwenの画像対応モデルを試す簡易CLI。"""
 
 from __future__ import annotations
 
@@ -31,8 +31,15 @@ class Quantization(StrEnum):
     NF4 = "nf4"
 
 
+class ModelType(StrEnum):
+    """対応するHugging Faceのモデル形式。"""
+
+    QWEN3_VL = "qwen3_vl"
+    QWEN3_5 = "qwen3_5"
+
+
 class GroundingScale(IntEnum):
-    """Qwen3-VLの座標スケール。"""
+    """Qwen画像対応モデルの座標スケール。"""
 
     NORMALIZED_MAX = 1000
 
@@ -57,6 +64,10 @@ class InferenceResult:
     gpu_memory_allocated_peak_mib: float | None
     gpu_memory_reserved_peak_mib: float | None
     output: str
+    model_revision: str | None
+    do_sample: bool
+    thinking_disabled: bool
+    image_grid_thw: list[int]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -66,15 +77,17 @@ def build_parser() -> argparse.ArgumentParser:
     Returns: CLI引数を解釈するArgumentParser
     """
     parser = argparse.ArgumentParser(
-        description="画像1枚とプロンプトをQwen3-VLへ渡し、応答と推論時間を表示します。"
+        description="画像1枚とプロンプトをQwen3-VLまたはQwen3.5へ渡し、応答と推論時間を表示します。"
     )
     parser.add_argument("--image", required=True, type=Path, help="入力画像のパス")
     parser.add_argument("--prompt", required=True, help="画像についてモデルへ渡す指示")
     parser.add_argument(
         "--model",
         default=DefaultModel.QWEN3_VL_2B_INSTRUCT,
-        help="Qwen3-VL形式のHugging FaceモデルID",
+        help="Qwen3-VLまたはQwen3.5形式のHugging FaceモデルID",
     )
+    parser.add_argument("--revision", help="Hugging Faceのモデルとプロセッサの版")
+    parser.add_argument("--greedy", action="store_true", help="サンプリングを無効にする")
     parser.add_argument(
         "--max-new-tokens",
         type=int,
@@ -93,6 +106,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def parse_grounding_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """競合する重複キーによる認識結果の上書きを防ぐ。
+
+    Args:
+        pairs: JSONオブジェクトのキーと値。重複も残した状態で渡される
+    Returns: 重複時に値が一致することを確認したJSONオブジェクト
+    """
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result and result[key] != value:
+            raise ValueError(f"JSONキー {key} が異なる値で重複しています")
+        result[key] = value
+    return result
+
+
 def parse_grounding_output(output: str) -> list[tuple[str, tuple[int, int, int, int]]]:
     """検出ラベルと正規化座標が入ったモデル応答を検証する。
 
@@ -101,7 +129,10 @@ def parse_grounding_output(output: str) -> list[tuple[str, tuple[int, int, int, 
     Returns: 検証済みのラベルと座標の組
     """
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", output.strip(), re.DOTALL)
-    items = json.loads(fenced.group(1) if fenced else output)
+    items = json.loads(
+        fenced.group(1) if fenced else output,
+        object_pairs_hook=parse_grounding_object,
+    )
     if not isinstance(items, list):
         raise ValueError("応答の最上位はJSON配列である必要があります")
 
@@ -168,6 +199,8 @@ def run_inference(
     model_id: str,
     max_new_tokens: int,
     quantization: Quantization = Quantization.NONE,
+    revision: str | None = None,
+    greedy: bool = False,
 ) -> InferenceResult:
     """モデルをロードして画像1枚の推論を実行し、計測値と応答を返す。
 
@@ -177,12 +210,19 @@ def run_inference(
         model_id: Hugging Face上のモデルID
         max_new_tokens: 応答に許可する最大生成トークン数
         quantization: 重みの量子化方式
+        revision: モデルとプロセッサの取得元の版
+        greedy: サンプリングを無効にするか
     Returns: 応答テキストとロード・推論時間、利用可能なメモリ計測値
     """
     import psutil
     import torch
     from PIL import Image
-    from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
+    from transformers import (
+        AutoConfig,
+        AutoModelForImageTextToText,
+        AutoProcessor,
+        BitsAndBytesConfig,
+    )
 
     if not image_path.is_file():
         raise FileNotFoundError(f"入力画像がありません: {image_path}")
@@ -206,9 +246,14 @@ def run_inference(
     if cuda_available:
         torch.cuda.reset_peak_memory_stats()
     load_started_at = time.perf_counter()
-    processor = AutoProcessor.from_pretrained(model_id)
-    model = Qwen3VLForConditionalGeneration.from_pretrained(
+    config = AutoConfig.from_pretrained(model_id, revision=revision)
+    if config.model_type not in {ModelType.QWEN3_VL, ModelType.QWEN3_5}:
+        raise ValueError(f"非対応のモデル形式です: {config.model_type}")
+    processor = AutoProcessor.from_pretrained(model_id, revision=revision)
+    model = AutoModelForImageTextToText.from_pretrained(
         model_id,
+        config=config,
+        revision=revision,
         dtype="auto",
         device_map={"": 0} if quantization_config is not None else "auto",
         quantization_config=quantization_config,
@@ -231,21 +276,28 @@ def run_inference(
             ],
         }
     ]
+    thinking_disabled = config.model_type == ModelType.QWEN3_5
+    template_options = {"enable_thinking": False} if thinking_disabled else {}
     inputs = processor.apply_chat_template(
         messages,
         tokenize=True,
         add_generation_prompt=True,
         return_tensors="pt",
         return_dict=True,
-    ).to(model.device)
+        **template_options,
+    )
+    image_grid_thw = inputs["image_grid_thw"][0].tolist()
+    inputs = inputs.to(model.device)
 
+    generation_options = {"do_sample": False} if greedy else {}
+    do_sample = bool(generation_options.get("do_sample", model.generation_config.do_sample))
     cpu_ram_before_inference_mib = process.memory_info().rss / (1024**2)
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
         torch.cuda.synchronize()
     inference_started_at = time.perf_counter()
     with torch.inference_mode():
-        generated_ids = model.generate(**inputs, max_new_tokens=max_new_tokens)
+        generated_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, **generation_options)
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     inference_seconds = time.perf_counter() - inference_started_at
@@ -279,6 +331,10 @@ def run_inference(
         gpu_memory_allocated_peak_mib=gpu_memory_allocated_peak_mib,
         gpu_memory_reserved_peak_mib=gpu_memory_reserved_peak_mib,
         output=generated_text,
+        model_revision=revision,
+        do_sample=do_sample,
+        thinking_disabled=thinking_disabled,
+        image_grid_thw=image_grid_thw,
     )
 
 
@@ -309,6 +365,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         model_id=parsed.model,
         max_new_tokens=parsed.max_new_tokens,
         quantization=parsed.quantization,
+        revision=parsed.revision,
+        greedy=parsed.greedy,
     )
     serialized_result = json.dumps(asdict(result), ensure_ascii=False, indent=2)
     print(serialized_result)
