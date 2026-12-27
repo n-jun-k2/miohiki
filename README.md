@@ -39,6 +39,10 @@ docker compose build io-env
 docker compose run --rm io-env python --version
 ```
 
+## VLM_ENV の画像推論
+
+画像1枚とプロンプトでVLMの応答と実行時の計測値を確認できます。[VLM_ENVの実行手順](src/vlm_env/README.md)
+
 ## IO_ENV の起動とテスト
 
 Docker Engine、Docker Compose、およびホスト側で接続可能なX Serverが必要です。動画入力では動画ファイルも必要です。動画を `data/` 以下に置き、IO_ENVから見えるパスを `VIDEO_PATH` に指定します。既定値は `/data/video.mp4` です。Composeはリポジトリの `data/` を `/data` に読み書き可能でマウントします。

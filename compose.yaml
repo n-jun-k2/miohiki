@@ -1,4 +1,19 @@
 services:
+  vlm-env:
+    x-description: "画像1枚とプロンプトでVLMを試す実行環境"
+    profiles: ["vlm-env"]
+    build:
+      context: .
+      dockerfile: docker/vlm-env/Dockerfile
+    init: true
+    gpus: all
+    environment:
+      HF_HOME: /model-cache
+    volumes:
+      - ./data:/data:ro
+      - ./data/output:/output
+      - vlm-model-cache:/model-cache
+
   lightfc:
     x-description: "LightFC の GPU 対応実行環境"
     profiles: ["lightfc"]
@@ -56,3 +71,6 @@ services:
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
     command: ["python", "-u", "-m", "io_env.zenoh_frame_viewer"]
+
+volumes:
+  vlm-model-cache:
