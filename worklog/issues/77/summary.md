@@ -115,3 +115,69 @@ p95は10試行のnearest-rank値で、今回の最大値と同じです。ウォ
 #### 再現情報
 
 [単一画像の計測スクリプト](benchmark_smolvlm2.py)を既存のVLM用イメージを元にしたDocker内で実行しました。既存イメージからは `num2words==0.5.14` とその依存 `docopt==0.6.2` を追加しています。推論コンテナはネットワークを無効にし、`--model` に `data/models/smolvlm2-500m-video-instruct/4cde9d208e19519c36917aa170fffc7e381aa0ad` のスナップショットを指定しました。`--image` に上記JPEG、`--output` に書き込み可能なJSONパスを渡すと全測定値と応答を記録できます。ローカルの実測ログは検証worktreeの `data/output/smolvlm2-stock/results-with-probes.json` です。
+
+## InternVL3-1Bの定期検証
+
+[InternVL3-1B固定版](https://huggingface.co/OpenGVLab/InternVL3-1B/tree/4415a3b810e636d11dfa86b0e9ba40bb00535aa8)（約1B、重みのモデルカードはApache 2.0、配布元プロジェクトコードはMIT）をRTX 5080で実測しました。推論はWSL2 Docker、PyTorch 2.7.1+cu128、Transformers 4.57.6、BF16、量子化なし、サンプリングなし、ビーム1、最大128生成トークンです。[論文](https://arxiv.org/abs/2504.10479) · [座標仕様](https://internvl.readthedocs.io/en/latest/get_started/chat_data_format.html)
+
+入力はPR #85と同じGMOT-40の `stock-3/img1/000001.jpg`（1920×1080、SHA-256 `d0eab4501d2e5cbd907105774d2e3bb04d6853d19f49965f5dafab2060ad5811`）です。フルHD JPEGを読み込み、局所タイル上限6として、実際には448×448の2枚と全体のサムネイル1枚を使用しました。出典は [GMOT-40（Bai et al., CVPR 2021）](https://spritea.github.io/GMOT40/)、[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)です。
+
+![GMOT-40の評価入力](https://github.com/user-attachments/assets/ddd2cf6a-27e3-4323-a116-11d5ebb20392)
+
+### 実測
+
+| 項目 | 全体時間 | 前処理後のchat時間 | PyTorch GPU割り当て / 予約ピーク |
+| --- | ---: | ---: | ---: |
+| ローカルのモデル・トークナイザーのロード | 6.515秒 | — | 1,800.05 / 1,872 MiB |
+| ロード後の初回・自由記述 | 2.320秒 | 2.245秒 | 2,040.29 / 2,164 MiB |
+| 自由記述・3回の中央値 | 1.493秒 | 1.446秒 | 2,040.29 / 2,164 MiB |
+| オオカミ指定・3回の中央値 | 1.484秒 | 1.299秒 | 2,040.29 / 2,164 MiB |
+| バイソン指定・3回の中央値 | 1.278秒 | 1.241秒 | 2,040.29 / 2,164 MiB |
+
+全体時間は画像読み込みからテキスト取得と座標検証までです。chat区間にはトークン化・生成・デコードを含みます。描画と保存は計測外です。CPU RSSはロード直後877.41 MiB、全測定後2,096.10 MiB。GPU予約ピークは2,164 MiB（約2.27 GB、十進）で、ウォーム9試行はいずれも1秒を超えました。反復は同一画像で、速度や認識の外部検証は行っていません。
+
+### プロンプトと応答
+
+**プロンプトと応答（自由記述）**
+
+```text
+<image>
+List the visible objects, their approximate positions, and distinguishing appearance. Answer in three short bullets.
+
+- Wolves: scattered across the snow, some walking, some standing.
+- Bison: gathered in groups, some walking, some standing.
+- Snow: covering the ground, with tracks visible.
+```
+
+**プロンプトと応答（オオカミ）**
+
+```text
+<image>
+Please provide the bounding box coordinates of the region this sentence describes: <ref>one wolf standing on the left side of the image</ref>
+
+<ref>one wolf standing on the left side of the image</ref><box>[[43, 430, 1000, 731]]</box>
+```
+
+**プロンプトと応答（バイソン）**
+
+```text
+<image>
+Please provide the bounding box coordinates of the region this sentence describes: <ref>one bison near the front of the herd on the right side</ref>
+
+<ref>one bison near the front of the herd on the right side</ref><box>[[802, 543, 992, 681]]</box>
+```
+
+座標は公式仕様に沿って各軸0〜1000のxyxyを元画像の幅・高さで戻しました。
+
+| 検索語 | 正規化xyxy | 元画像のxyxy（px） |
+| --- | --- | --- |
+| オオカミ | [43, 430, 1000, 731] | [82.56, 464.40, 1920.00, 789.48] |
+| バイソン | [802, 543, 992, 681] | [1539.84, 586.44, 1904.64, 735.48] |
+
+自由記述はオオカミとバイソンの両群、雪面の足跡を挙げました。BBOXは両質問とも座標形式として有効でしたが、オオカミの枠は画面の広い範囲にまたがり、バイソンの枠も複数個体を含みました。この1枚では個体単位のSOT初期化に使う根拠は得られず、Florence-2-baseを第一候補とする判断を維持します。画像中の「Query」ラベルは入力の検索語です。
+
+予測画像はPR #85の画像付きコメントに掲載します。
+
+### 再現
+
+[計測スクリプト](benchmark_internvl3.py)を既存 `vlm_env` イメージに `einops==0.8.1` と `timm==1.0.22` を追加したDockerイメージで実行しました。計測時はネットワークを無効にし、`--model` に固定版スナップショット、`--image` に上記JPEG、`--output` に書き込み可能なフォルダを指定します。実測環境のイメージ名は `miohiki-internvl3-probe:local`、出力は検証worktreeの `data/output/internvl3-stock/results.json` と `internvl3-bbox.png` です。
